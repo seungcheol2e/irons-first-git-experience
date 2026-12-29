@@ -302,8 +302,124 @@ async function blockedClipboard({ step, open }) {
     assert.match(await b.page.textContent('.sheet-body'), /길게 눌러/);
     await b.page.waitForFunction(() => document.querySelector('.sheet .shot img').naturalWidth > 0);
   });
+  await step('막힌 곳에서 캡처를 거듭 눌러도 창은 하나만 뜬다', async () => {
+    await b.page.keyboard.press('Escape'); await b.page.waitForFunction(() => !document.querySelector('.sheet'));
+    await b.page.evaluate(() => { navigator.clipboard.write = () => new Promise((_, no) => setTimeout(() => no(new DOMException('no', 'NotAllowedError')), 200)); const c = document.getElementById('btn-capture'); c.click(); c.click(); });
+    await b.page.waitForSelector('.sheet .shot img'); await b.page.waitForTimeout(300);
+    assert.equal(await b.page.locator('.sheet').count(), 1);
+  });
   await b.ctx.close();
 
+}
+
+/* 잘못 눌러도 · 서둘러도 적은 것을 잃지 않는다 */
+async function safeHands({ step, open }) {
+  const quick = async (page, text) => { await page.click('#btn-quick'); if (text !== undefined) await page.fill('.sheet textarea', text); await page.waitForTimeout(200); };
+  const closed = (page) => page.waitForFunction(() => !document.querySelector('.sheet'));
+  const daysAgo = (page, n) => page.evaluate((k) => IronModel.addDays(IronModel.today(), -k), n);
+  await step('빠른 입력 — 골라 둔 날짜를 지킨다 (글에 날짜가 있으면 그 날짜)', async () => {
+    const { page, ctx } = await open(), picked = await daysAgo(page, 3);
+    await page.fill('#f-date', picked);
+    await quick(page, '스쿼트 100kg 5회 5세트'); await page.click('#imp-add'); await closed(page);
+    assert.equal(await page.inputValue('#f-date'), picked);
+    assert.deepEqual((await stored(page)).logs.map((l) => l.date), [picked]);
+    await page.click('#btn-new'); await page.fill('#f-date', picked);
+    await quick(page, '어제\n런지 12회 3세트'); await page.click('#imp-add'); await closed(page);
+    assert.equal(await page.inputValue('#f-date'), await daysAgo(page, 1));
+    await ctx.close();
+  });
+  await step('빠른 입력 — 바깥을 누르거나 Esc를 눌러 닫혀도 쓰던 글이 남아 있다 · 넣고 나면 비워진다', async () => {
+    const { page, ctx } = await open(), text = '벤치프레스 60kg 10회 5세트\n딥스 12회 3세트';
+    await quick(page, text); await page.touchscreen.tap(195, 12); await closed(page);
+    await quick(page); assert.equal(await page.inputValue('.sheet textarea'), text);
+    await page.keyboard.press('Escape'); await closed(page);
+    await quick(page); assert.equal(await page.inputValue('.sheet textarea'), text);
+    // 한글을 조합하는 중의 Esc는 창을 닫지 않는다
+    await page.evaluate(() => document.querySelector('.sheet textarea').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, cancelable: true })));
+    await page.waitForTimeout(350); assert.equal(await page.locator('.sheet.on').count(), 1);
+    await page.click('#imp-add'); await closed(page);
+    await quick(page); assert.equal(await page.inputValue('.sheet textarea'), '');
+    assert.equal(await page.locator('.sheet .link', { hasText: '모두 지우기' }).isVisible(), false);
+    await page.fill('.sheet textarea', '필요 없는 글'); await page.locator('.sheet .link', { hasText: '모두 지우기' }).click();
+    assert.equal(await page.inputValue('.sheet textarea'), '');
+    await ctx.close();
+  });
+  await step('빠른 입력 — 다른 날의 일지를 붙여넣으면 새 일지로 넣는 것이 으뜸 단추다', async () => {
+    const { page, ctx } = await open(), day = await daysAgo(page, 10);
+    await page.fill('#f-title', '하체'); await page.locator('.ex-name').first().fill('스쿼트');
+    await quick(page, 'WORKOUT LOG\n' + day.replace(/-/g, '.') + '\n등\n\n1. 풀업 — 10회 × 5세트\n\n1종목 · 5세트');
+    const main = page.locator('.sheet-foot button.pri');
+    assert.equal(await main.textContent(), '새 일지로'); assert.match(await page.textContent('.found'), /날짜가 달라요/);
+    const [a, b] = [await main.boundingBox(), await page.locator('#imp-add').boundingBox()]; assert.ok(a.x > b.x, '으뜸 단추는 오른쪽');
+    await main.click(); await closed(page);
+    assert.deepEqual((await stored(page)).logs.map((l) => [l.date === day, l.title]).sort(), [[false, '하체'], [true, '등']]);
+    // 날짜를 안 적은 글이면 지금 일지에 더하는 것이 으뜸
+    await quick(page, '친업 8회 3세트'); assert.equal(await main.textContent(), '지금 일지에 추가'); await main.click(); await closed(page);
+    assert.equal(await page.locator('#ex-list .ex').count(), 2);
+    await ctx.close();
+  });
+  await step('날짜를 자판으로 쳐도 그대로 적힌다 (치는 도중에 잠깐 없는 날짜가 되어도)', async () => {
+    const { page, ctx } = await open({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false, userAgent: undefined });
+    await page.fill('#f-title', '늦게 적는 기록');
+    for (const [from, keys, want] of [['2026-12-31', '11302026', '2026-11-30'], ['2026-12-29', '02102026', '2026-02-10'], ['2026-12-31', '1130', '2026-11-30']]) {   // 이 브라우저의 칸 차례는 월 · 일 · 연도
+      await page.fill('#f-date', from); await page.evaluate(() => document.activeElement.blur()); await page.focus('#f-date');
+      for (const k of keys) await page.keyboard.press(k);
+      assert.equal(await page.inputValue('#f-date'), want, from + ' → ' + keys);
+      await page.evaluate(() => document.activeElement.blur()); await page.waitForTimeout(350);
+      assert.equal((await stored(page)).logs[0].date, want);
+    }
+    await page.focus('#f-date'); await page.keyboard.press('Backspace');   // 지운 채로 떠나면 되돌린다
+    await page.evaluate(() => document.activeElement.blur()); assert.equal(await page.inputValue('#f-date'), '2026-11-30');
+    await ctx.close();
+  });
+  await step('메뉴를 닫으려고 바깥을 누른 것이 그 밑의 단추를 누르지 않는다', async () => {
+    const { page, ctx } = await open();
+    await page.locator('.ex-name').first().fill('스쿼트'); await page.locator('[data-f=kg]').first().fill('100'); await page.locator('[data-act=row-add]').first().click();
+    const at = async (loc) => { const b = await loc.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    const menu = page.locator('[data-act=ex-menu]').first();
+    await menu.tap(); assert.equal(await page.locator('.menu.on').count(), 1);
+    await page.touchscreen.tap(...await at(page.locator('[data-f=kg]').first())); await page.waitForTimeout(250);
+    assert.equal(await page.locator('.menu').count(), 0);
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute('data-f')), null, '밑의 칸에 들어가지 않는다');
+    await menu.tap(); await page.waitForTimeout(100); await page.touchscreen.tap(...await at(menu)); await page.waitForTimeout(250);
+    assert.equal(await page.locator('.menu').count(), 0, '같은 단추를 다시 누르면 닫힌다');
+    await page.locator('[data-act=row-del]').first().click();
+    assert.equal(await page.locator('#ex-list .row').count(), 1, '닫힌 뒤에는 바로 눌린다');
+    await ctx.close();
+  });
+  await step('뒤로 가기로 돌아와도 날짜 칸과 저장되는 날짜가 같다', async () => {
+    const { page, ctx } = await open(), past = await daysAgo(page, 9);
+    await page.fill('#f-title', '지난 기록'); await page.fill('#f-date', past); await page.waitForTimeout(350);
+    await page.goto('about:blank'); await page.goBack(); await page.waitForSelector('html.ready'); await page.waitForTimeout(200);
+    assert.equal(await page.inputValue('#f-date'), await page.evaluate(() => IronApp.getLog().date));
+    assert.equal(await page.inputValue('#f-date'), today());
+    await ctx.close();
+  });
+  await step('저장할 수 없는 곳이면 어느 탭에서나 알린다', async () => {
+    const { page, ctx } = await open();
+    await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException('q', 'QuotaExceededError'); }; });
+    await page.goto('about:blank'); await page.goBack(); await page.waitForSelector('html.ready');
+    for (const t of ['write', 'preview', 'history']) { await page.click('.tabbar [data-tab=' + t + ']'); assert.equal(await page.isVisible('#persist-note'), true, t); }
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+    await ctx.close();
+  });
+  await step('화면 자판이 올라와도 넣기 단추가 자판 위에 보인다 (아이폰처럼 배치가 줄지 않는 곳)', async () => {
+    const { page, ctx } = await open();   // 진짜 자판은 띄울 수 없으므로, 보이는 높이가 줄었다고 알려 준다
+    await quick(page, '벤치프레스 60kg 10회 5세트\n딥스 12회 3세트');
+    const seen = await page.evaluate(() => { const vv = visualViewport, hgt = innerHeight - 330; Object.defineProperty(vv, 'height', { configurable: true, get: () => hgt }); vv.dispatchEvent(new Event('resize')); return hgt; });
+    await page.waitForTimeout(350);
+    const foot = await page.locator('#imp-add').boundingBox(), head = await page.locator('.sheet-head').boundingBox();
+    assert.ok(foot.y + foot.height <= seen, JSON.stringify([foot, seen])); assert.ok(head.y >= 0, JSON.stringify(head));
+    await page.evaluate(() => { delete visualViewport.height; visualViewport.dispatchEvent(new Event('resize')); });
+    await page.waitForTimeout(100); assert.equal(await page.evaluate(() => document.getElementById('layer').style.getPropertyValue('--kb')), '');
+    await ctx.close();
+  });
+  await step('숫자만 적고 이름을 빠뜨리면 알려 준다', async () => {
+    const { page, ctx } = await open();
+    await page.locator('[data-f=kg]').first().fill('60'); assert.equal(await page.textContent('.ex-foot .need'), '운동명을 적어 주세요');
+    await page.locator('.ex-name').first().fill('벤치프레스'); assert.equal(await page.locator('.ex-foot .need').count(), 0);
+    await ctx.close();
+  });
 }
 
 async function skillOutput({ step, open, base }) {
@@ -343,6 +459,17 @@ async function skillOutput({ step, open, base }) {
       assert.equal((await stored(c.page)).logs.length, 1);
       assert.equal(await c.page.getAttribute('#app', 'data-tab'), 'preview');
     });
+    await step('링크로 받은 일지를 고친 뒤 같은 링크를 다시 눌러도 고친 것이 열린다', async () => {
+      await c.page.click('.tabbar [data-tab=write]'); await c.page.locator('#ex-list [data-f=kg]').nth(1).fill('65'); await c.page.waitForTimeout(400);
+      assert.match(await toastAfter(c.page, () => c.page.goto(made.url)), /고친 내용 그대로/);
+      assert.equal(await c.page.locator('#ex-list [data-f=kg]').nth(1).inputValue(), '65');
+      assert.equal((await stored(c.page)).logs.length, 1);
+    });
+    await step('일지 여러 개를 담은 링크는 받지 않는다 (누르기만 해도 기록이 쏟아지지 않게)', async () => {
+      const many = Buffer.from(JSON.stringify({ logs: [{ date: '2026-01-01', title: 'x', exercises: [] }, { date: '2026-01-02', title: 'y', exercises: [] }] })).toString('base64url');
+      assert.match(await toastAfter(c.page, () => c.page.goto(base + '#log=' + many)), /링크를 읽지 못했어요/);
+      assert.equal((await stored(c.page)).logs.length, 1);
+    });
     await step('깨진 링크는 알려 주고 빈 일지로 연다', async () => {
       // 이미 열려 있는 앱에서
       assert.match(await toastAfter(c.page, () => c.page.goto(base + '#log=AAAA')), /링크를 읽지 못했어요/);
@@ -365,6 +492,25 @@ async function skillOutput({ step, open, base }) {
       const c2 = await canvasSize(d.page);
       assert.ok(c2.width >= 1000 && c2.height > 400);
       assert.equal(await d.page.locator('script[src], link[rel=stylesheet]').count(), 0);
+    });
+    await step('그 파일에서 고친 것은 다시 열어도 남는다 (원본이 되살아나거나 둘이 되지 않는다)', async () => {
+      const url = pathToFileURL(made.html_path).href, again = async (page) => { await page.waitForSelector('html.ready'); await page.waitForTimeout(150); };
+      await d.page.evaluate(() => { const o = document.getElementById('f-opacity'); o.value = 85; o.dispatchEvent(new Event('input', { bubbles: true })); });
+      await d.page.click('.hgrp [data-accent=blue]');
+      await d.page.click('.tabbar [data-tab=write]'); await d.page.locator('#ex-list [data-f=kg]').nth(1).fill('65'); await d.page.waitForTimeout(400);
+      const same = async (page, how) => {
+        assert.equal(await page.locator('#ex-list [data-f=kg]').nth(1).inputValue(), '65', how);
+        assert.equal(await page.inputValue('#f-opacity'), '85', how); assert.equal(await page.getAttribute('html', 'data-accent'), 'blue', how);
+        assert.equal((await stored(page)).logs.length, 1, how);
+      };
+      await d.page.reload(); await again(d.page); await same(d.page, '새로 고침');
+      const p2 = await d.ctx.newPage(); await p2.goto(url); await again(p2); await same(p2, '새 탭에서 다시 열기'); await p2.close();
+      // 그 파일로 새 일지를 쓰다가 새로 고치면 쓰던 것이, 지운 뒤 새로 고치면 빈 일지가 나온다
+      await d.page.click('#btn-new'); await d.page.fill('#f-title', '새로 쓰는 것'); await d.page.waitForTimeout(400);
+      await d.page.reload(); await again(d.page); assert.equal(await d.page.inputValue('#f-title'), '새로 쓰는 것');
+      await d.page.evaluate(() => { IronStore.listLogs().slice().forEach((l) => IronStore.removeLog(l.id)); });
+      await d.page.goto('about:blank'); await d.page.goBack(); await again(d.page);
+      assert.equal(await d.page.inputValue('#f-title'), ''); assert.equal((await stored(d.page)).logs.length, 0);
     });
     await d.ctx.close();
   }
@@ -449,7 +595,7 @@ async function twoTabs({ step, open, base }) {
 /* 좁은 화면 — 넘치지 않고, 할 일이 가려지지 않게 */
 async function narrowLayout({ step, open }) {
   const LONG = '아주긴운동이름'.repeat(8) + ' Extremely-long-unbreakable-exercise-name';
-  for (const [w, hgt] of [[390, 664], [320, 553]]) {
+  for (const [w, hgt] of [[390, 664], [360, 640], [320, 553]]) {
     const n = await open({ viewport: { width: w, height: hgt }, screen: { width: w, height: hgt } });
     const overflow = () => n.page.evaluate(() => ({ over: document.documentElement.scrollWidth - document.documentElement.clientWidth, vw: innerWidth }));
     /* 화면에 보이고, 그 자리를 다른 것이 덮고 있지 않은가 */
@@ -463,6 +609,14 @@ async function narrowLayout({ step, open }) {
       const card = n.page.locator('#ex-list .ex').first();
       await card.locator('[data-f=kg]').fill('1999.75'); await card.locator('[data-f=reps]').fill('9999'); await card.locator('[data-f=sets]').fill('999');
       for (const t of ['preview', 'history', 'write']) { await n.page.click('.tabbar [data-tab=' + t + ']'); assert.deepEqual(await overflow(), { over: 0, vw: w }, t); }
+    });
+    await step(w + 'px — 102.5kg · 100회 · 10세트가 칸 안에서 잘리지 않는다', async () => {
+      const card = n.page.locator('#ex-list .ex').first();
+      await card.locator('[data-act=row-add]').click();   // 줄이 둘이면 지우기 단추 때문에 칸이 더 좁다
+      for (const [f, v] of [['kg', '102.5'], ['reps', '100'], ['sets', '10']]) for (const j of [0, 1]) await card.locator('[data-f=' + f + ']').nth(j).fill(v);
+      const cut = () => n.page.evaluate(() => [...document.querySelectorAll('#ex-list .num input')].filter((i) => i.scrollWidth > i.clientWidth).map((i) => i.value + ' ' + i.scrollWidth + '>' + i.clientWidth));
+      assert.deepEqual(await cut(), []);
+      await card.locator('[data-f=kg]').first().fill('88888.8'); assert.equal((await cut()).length, 1, '재는 방법이 맞는지'); await card.locator('[data-f=kg]').first().fill('102.5');
     });
     await step(w + 'px — 운동을 더하면 새 칸이 화면 안에 보인다', async () => {
       for (let i = 0; i < 6; i++) { await n.page.click('#btn-add-ex'); await n.page.locator('#ex-list .ex-name').last().fill('운동 ' + i); }
@@ -503,6 +657,26 @@ async function nextDay({ step, open }) {
     await hide(d.page, false);
     assert.equal(await d.page.inputValue('#f-date'), '2026-12-29');
     assert.equal(await d.page.inputValue('#f-title'), '밤 운동');
+    assert.equal(await d.page.textContent('#hdr-sub'), '12월 29일 화요일', "자정이 지났으면 '오늘'이 아니다");
+    await d.page.fill('#f-place', '집');                 // 자정 뒤에 더 적고
+    await hide(d.page, true);
+    await d.page.clock.setFixedTime(new Date('2026-12-30T19:00:00'));   // 저녁에 돌아오면
+    await hide(d.page, false);
+    assert.equal(await d.page.inputValue('#f-date'), '2026-12-30');
+    assert.deepEqual((await stored(d.page)).logs.map((l) => [l.date, l.title, l.place]), [['2026-12-29', '밤 운동', '집']]);
+    await d.ctx.close();
+  });
+  await step('창을 켜 둔 채 밤을 넘겨도 다음 날 처음 누를 때 오늘 일지로 바뀐다 · 지난 일지를 고치던 중이면 그대로', async () => {
+    const d = await openAt(open, '2026-12-29T19:00:00');
+    await d.page.fill('#f-title', '어제 운동'); await d.page.waitForTimeout(400);
+    await d.page.clock.setFixedTime(new Date('2026-12-30T18:30:00'));
+    await d.page.locator('#hdr-sub').click();
+    assert.equal(await d.page.inputValue('#f-date'), '2026-12-30');
+    assert.equal(await d.page.inputValue('#f-title'), '');
+    await d.page.click('.tabbar [data-tab=history]'); await d.page.click('#hist-list [data-open]');
+    await d.page.clock.setFixedTime(new Date('2026-12-31T18:30:00'));
+    await d.page.locator('#hdr-sub').click();
+    assert.equal(await d.page.inputValue('#f-title'), '어제 운동');
     await d.ctx.close();
   });
 }
@@ -549,6 +723,7 @@ await Promise.all([
   ['날이 바뀜', nextDay],
   ['좁은 화면', narrowLayout],
   ['클립보드가 막힌 곳', blockedClipboard],
+  ['실수해도 잃지 않기', safeHands],
   ['스킬이 만든 링크 · 파일', skillOutput],
   ['넓은 화면', wideScreen]
 ].filter(([title]) => title.includes(only)).map(([title, fn]) => group(title, base, fn)));

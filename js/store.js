@@ -122,10 +122,16 @@
     return state.settings;
   }
 
+  /* 이름을 아직 안 적은 운동도 숫자가 있으면 백업에는 넣는다 */
+  function fullExercises(log) {
+    return log.exercises.map(function (ex) {
+      return { name: ex.name, rows: ex.rows.filter(function (r) { return r.kg || r.reps || r.sets; }).map(function (r) { var o = {}; if (r.kg) o.kg = r.kg; if (r.reps) o.reps = r.reps; if (r.sets) o.sets = r.sets; return o; }) };
+    }).filter(function (ex) { return ex.name || ex.rows.length; });
+  }
   /* 백업 — 다른 기기 · 브라우저로 옮기거나 보관용 (가져오기는 같은 내용의 일지를 건너뛴다) */
   function exportBackup() {
     return { app: 'iron-log', v: 1, exportedAt: new Date().toISOString(), settings: state.settings,
-      logs: listLogs().map(function (l) { var o = M.exportLog(l); o.id = l.id; o.createdAt = l.createdAt; o.updatedAt = l.updatedAt; return o; }) };
+      logs: listLogs().map(function (l) { var o = M.exportLog(l); o.exercises = fullExercises(l); o.id = l.id; o.createdAt = l.createdAt; o.updatedAt = l.updatedAt; return o; }) };
   }
   function importLogs(logs) {
     var added = 0, skipped = 0;
@@ -146,6 +152,8 @@
   }
   /* 같은 내용의 일지가 이미 있으면 그 일지 (링크를 두 번 열어도 하나만 남게) */
   function findSame(log) { var key = M.contentKey(log), v = values(); for (var i = 0; i < v.length; i++) if (M.contentKey(v[i]) === key) return v[i]; return null; }
+  /* 링크 · 스킬 파일에서 온 일지 (고쳤더라도). key = 처음 내용의 표시 */
+  function findFrom(key) { var v = values(); for (var i = 0; i < v.length; i++) if (v[i].from && v[i].from.split('-')[0] === key) return v[i]; return null; }
   function findByDate(date) { var l = listLogs(); for (var i = 0; i < l.length; i++) if (l[i].date === date) return l[i]; return null; }
 
   /* 운동명 자동완성 — 많이 쓴 순 */
@@ -179,7 +187,7 @@
     getSettings: function () { return state.settings; }, setSettings: setSettings,
     listLogs: listLogs, getLog: getLog, putLog: putLog, removeLog: removeLog,
     getCurrentId: function () { return state.currentId; }, setCurrentId: setCurrentId,
-    exportBackup: exportBackup, importLogs: importLogs, findSame: findSame, findByDate: findByDate,
+    exportBackup: exportBackup, importLogs: importLogs, findSame: findSame, findFrom: findFrom, findByDate: findByDate,
     exerciseNames: exerciseNames, placeNames: placeNames, lastRowsFor: lastRowsFor,
     onChange: function (fn) { listeners.push(fn); }
   };

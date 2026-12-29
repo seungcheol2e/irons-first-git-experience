@@ -34,13 +34,14 @@
     </div>
   </header>
 
+  <p class="banner" id="persist-note" role="status" hidden>지금 화면에서는 기록을 저장할 수 없어요. 창을 닫기 전에 캡처하거나 ‘기록’에서 백업을 내보내 두세요.</p>
   <main class="main">
     <!-- ① 작성 -->
     <section class="pane pane-write" id="pane-write" aria-label="작성">
       <div class="card meta">
         <div class="frow">
           <label class="fld fld-date"><span class="lbl">날짜</span>
-            <input type="date" id="f-date" required>
+            <input type="date" id="f-date" required autocomplete="off">
           </label>
           <div class="fld fld-dur" role="group" aria-labelledby="lbl-dur"><span class="lbl" id="lbl-dur">운동 시간</span>
             <div class="dur">
@@ -108,7 +109,7 @@
           </div>
         </div>
       </div>
-      <p class="hint center">인스타그램 스토리에서 <b>Aa</b>(글자)를 누르고, 커서를 길게 눌러 <b>붙여넣기</b> 하세요.<br>안 되면 ‘이미지로 보기’에서 저장해 사진으로 넣으면 돼요.</p>
+      <p class="hint center">인스타그램 스토리에서 <span class="nb"><b>Aa</b>(글자)를</span> 누르고, 커서를 길게 눌러 <b>붙여넣기</b> 하세요.<br>안 되면 ‘이미지로 보기’에서 저장해 사진으로 넣으면 돼요.</p>
     </section>
 
     <!-- ③ 기록 -->
@@ -116,7 +117,6 @@
       <div class="sec-head">
         <h2>기록</h2><span class="count" id="hist-count"></span>
       </div>
-      <p class="banner" id="persist-note" hidden>지금 화면에서는 기록을 저장할 수 없어요. 창을 닫기 전에 백업을 내보내 두세요.</p>
       <div id="hist-list"></div>
       <p class="empty" id="hist-empty">아직 기록이 없어요.<br>운동을 적으면 자동으로 여기에 모여요.</p>
       <div class="row2">

@@ -31,7 +31,7 @@
     if (v === null || v === undefined) return '';
     var s = String(v).replace(/[\u0000-\u001F\u007F\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim();
     if (s.normalize) s = s.normalize('NFC');   /* 맥에서 온 글은 'ㅂㅔㄴ'처럼 풀려 있을 수 있다 */
-    return Array.from(s).slice(0, max).join('');
+    return Array.from(s).slice(0, max).join('').trim();
   }
   function cleanDate(v) { return F.parseDate(typeof v === 'string' ? v.trim() : '') ? v.trim() : ''; }
 
@@ -60,6 +60,7 @@
       minutes: cleanNum(raw.minutes, LIMITS.minutes, 1) || 0,
       title: cleanText(raw.title, LIMITS.title),
       place: cleanText(raw.place, LIMITS.place),
+      from: typeof raw.from === 'string' && /^[a-z0-9-]{1,40}$/.test(raw.from) ? raw.from : '',   /* 링크 · 스킬이 준 파일에서 온 일지면 그 표시 (IronApp.takeIncoming) */
       exercises: [],
       createdAt: typeof raw.createdAt === 'number' && isFinite(raw.createdAt) ? raw.createdAt : now,
       updatedAt: typeof raw.updatedAt === 'number' && isFinite(raw.updatedAt) ? raw.updatedAt : now
@@ -106,6 +107,12 @@
       }) };
     });
     return out;
+  }
+  /* 글 → 짧은 표시 (같은 글이면 늘 같은 것 · 비밀용이 아니다) */
+  function fingerprint(text) {
+    var a = 0x811c9dc5, b = 0x1000193, i, c;
+    for (i = 0; i < text.length; i++) { c = text.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193) >>> 0; b = Math.imul(b + c, 0x5bd1e995) >>> 0; b = (b ^ (b >>> 13)) >>> 0; }
+    return a.toString(36) + b.toString(36);
   }
   function contentKey(log) { return JSON.stringify(exportLog(log)); }   /* 같은 내용이면 같은 글 */
   function sameContent(a, b) { return contentKey(a) === contentKey(b); }
@@ -155,7 +162,7 @@
     SCHEMA: SCHEMA, LIMITS: LIMITS, newId: newId, today: today, addDays: addDays, ymd: ymd,
     cleanNum: cleanNum, cleanText: cleanText, cleanDate: cleanDate,
     blankRow: blankRow, blankExercise: blankExercise, blankLog: blankLog,
-    normalizeLog: normalizeLog, isEmpty: isEmpty, exportLog: exportLog, contentKey: contentKey, sameContent: sameContent,
+    normalizeLog: normalizeLog, isEmpty: isEmpty, exportLog: exportLog, contentKey: contentKey, fingerprint: fingerprint, sameContent: sameContent,
     toText: toText, encodePayload: encodePayload, decodePayload: decodePayload
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -17,6 +17,7 @@
   [일지]         정해진 모양의 글 — 앱의 '글로 복사'와 글자 하나까지 같음
   [앱에서 열기]   앱을 여는 링크 (…#log=…) — 열면 카드가 채워져 있고 '캡처해서 복사'만 누르면 됨
   [앱 파일]       일지가 들어 있는 앱 한 장 (iron-log-YYYY-MM-DD.html) — 호스팅 없이도 열림
+                 같은 날 다른 일지가 이미 있으면 덮어쓰지 않고 -2, -3 … 을 붙인다
 
   python3 make_log.py --in log.json
   python3 make_log.py --in log.json --out-dir ./out --accent green --opacity 60
@@ -30,6 +31,7 @@ import math
 import os
 import re
 import sys
+import tempfile
 import unicodedata
 from pathlib import Path
 
@@ -96,7 +98,7 @@ def clean_text(v, maximum):
     if v is None:
         return ""
     s = _SPACE_RE.sub(" ", _CTRL_RE.sub(" ", str(v))).strip(" ")
-    return unicodedata.normalize("NFC", s)[:maximum]
+    return unicodedata.normalize("NFC", s)[:maximum].strip(" ")
 
 
 def parse_date(s):
@@ -140,8 +142,7 @@ def normalize(raw, today=None, warnings=None):
 
     date = raw.get("date")
     if date is None or date == "":
-        date = today or today_ymd()
-        warn("날짜가 없어 오늘(%s)로 적었어요" % date)
+        date = today or today_ymd()                         # 말하지 않았으면 오늘 (일지 첫머리에 날짜가 보이므로 따로 알리지 않는다)
     elif isinstance(date, str) and date.strip().lower() in RELATIVE_DAYS:
         base = parse_date(today or today_ymd())
         date = (base + _dt.timedelta(days=RELATIVE_DAYS[date.strip().lower()])).strftime("%Y-%m-%d")
@@ -367,7 +368,8 @@ def make_html(payload, template=None):
 
 # ── 명령줄 ──
 def out_dir(explicit=None):
-    """파일을 둘 곳 — --out-dir → $OUTPUT_DIR → /mnt/user-data/outputs (있고 쓸 수 있으면) → 지금 폴더. 스킬 폴더 안에는 쓰지 않는다."""
+    """파일을 둘 곳 — --out-dir → $OUTPUT_DIR → /mnt/user-data/outputs (있고 쓸 수 있으면) → 지금 폴더.
+    지금 폴더가 스킬 폴더 안이면 임시 폴더 (만든 일지가 스킬에 섞여 들어가지 않게)."""
     if explicit:
         return Path(explicit)
     env = os.environ.get("OUTPUT_DIR")
@@ -376,7 +378,23 @@ def out_dir(explicit=None):
     shared = Path("/mnt/user-data/outputs")
     if shared.is_dir() and os.access(str(shared), os.W_OK):
         return shared
-    return Path.cwd()
+    here, skill = Path.cwd().resolve(), Path(__file__).resolve().parent.parent
+    return Path(tempfile.gettempdir()) if here == skill or skill in here.parents else here
+
+
+def write_html(folder, date, html):
+    """앱 파일 쓰기 — 있던 파일은 덮어쓰지 않는다. 내용이 같으면 그 파일을 그대로 쓰고, 다르면 이름에 -2, -3 … 을 붙인다."""
+    data, n = html.encode("utf-8"), 1
+    while True:
+        out = folder / ("iron-log-%s%s.html" % (date, "" if n == 1 else "-%d" % n))
+        try:
+            with open(str(out), "xb") as f:
+                f.write(data)
+            return out
+        except FileExistsError:
+            if out.is_file() and out.read_bytes() == data:
+                return out
+            n += 1
 
 
 def build_parser():
@@ -431,9 +449,7 @@ def run(args):
     if not args.no_html:
         folder = out_dir(args.out_dir)
         folder.mkdir(parents=True, exist_ok=True)
-        out = folder / ("iron-log-%s.html" % log["date"])
-        out.write_text(make_html(payload, args.template), encoding="utf-8")
-        result["html_path"] = str(out.resolve())
+        result["html_path"] = str(write_html(folder, log["date"], make_html(payload, args.template)).resolve())
     return result
 
 

@@ -25,7 +25,7 @@ Script paths below are relative to this skill's directory (the folder that conta
 
 3. **Reply using the reply format below**, copying the `[일지]` block and the link exactly as printed.
 4. If the script printed an `[앱 파일]` path, share that HTML file with whatever file-presenting tool is
-   available. It is the app itself with this log already inside.
+   available; with none, give its path. It is the app itself with this log already inside.
 
 If the script exits with `입력 오류`, the message names the field to fix. Fix the JSON and run it again.
 
@@ -52,8 +52,8 @@ If the script exits with `입력 오류`, the message names the field to fix. Fi
 | `title` | Optional short label, only if the user named the session or body parts ("가슴 삼두 했어" gives "가슴 · 삼두"). Never invent one. |
 | `place` | Optional, where the user trained ("스포애니 강남점에서 했어"). Only when the user says it in this message or asks to reuse an earlier one. Never infer it: the card is meant for posting, and a place is personal. |
 | `name` | The exercise as the user called it, in the user's language. Keep the same spelling the user used before in this conversation. |
-| `kg` | Weight per rep in kilograms. **Leave it out when the user gave no weight** (bodyweight work): the journal then shows only reps and sets. For pounds use `"lb"` instead and the script converts. |
-| `reps`, `sets` | Whole numbers. Leave out whichever the user did not give. Never guess a number. |
+| `kg` | Weight per rep in kilograms. **Leave it out when the user gave no weight** (bodyweight work): the journal then shows only reps and sets. Weight added to a bodyweight move ("풀업 +10kg") is the added weight, 10. For pounds use `"lb"` instead and the script converts. |
+| `reps`, `sets` | Whole numbers. Leave out whichever the user did not give: with no set count ("버피 100개") there is no `sets`, not 1. Never guess a number. |
 | `rows` | One row per distinct weight and reps combination. Sets done at different weights become several rows of the same exercise. |
 
 Reading the numbers:
@@ -69,7 +69,8 @@ Reading the numbers:
   asking the user to confirm.
 - Numbered sets are single sets: "1세트 60kg 10회, 2세트 70kg 8회" is two rows with `sets` 1 each.
 - A list shares what is written once: "60/70/80kg 10회" is three rows of 10 reps, and "80kg 10/8/6회" is three
-  rows at 80kg. When a set count equals the number of rows ("80kg 10/8/6회 3세트"), each row is 1 set.
+  rows at 80kg (no `sets` in either, since none was given). When a set count equals the number of rows
+  ("80kg 10/8/6회 3세트"), each row is 1 set.
 - Holds and cardio have no reps: put the time or distance in the name ("플랭크 1분" with `sets` 3,
   "러닝 5km" with no rows).
 - Something the user did not say is simply absent. Do not ask follow-up questions unless no exercise can be
@@ -93,14 +94,18 @@ WORKOUT LOG
 ```
 
 [IRON LOG에서 열기](https://…#log=…) → **캡처해서 복사** → 인스타그램 스토리에 붙여넣기
+
+(one short line per script notice, if there were any)
+(one short line for the HTML file, if one was created)
 ````
 
 - The code block is the script's `[일지]` output, character for character. Do not translate, reorder,
   re-space or "improve" it, and do not add emoji.
 - The link is the script's `[앱에서 열기]` output, complete and unshortened. It opens the app with the card
   filled in and saved to the user's history. On a phone this is the dependable way to copy the card image.
-- Mention the HTML file in one short line only when one was created. Its capture button can be blocked inside
-  a preview pane. The app then shows the image to long-press instead.
+- The HTML file line only says that the app with this log inside is attached (or where it is). For your own
+  background: its capture button can be blocked inside a preview pane, and the app then shows the image to
+  long-press instead. Explain that only if the user runs into it.
 - If the user says the link shows a 404 page, the app's site is not published yet. They turn it on once in the
   GitHub repository (Settings → Pages → Deploy from a branch). Until then they can open the HTML file, or paste
   the text into the app's **빠른 입력**.
@@ -140,6 +145,7 @@ can only come from the script.
   images or scripts are loaded from elsewhere), so it also opens offline.
 - Files go to `--out-dir`, else the environment's output folder, else the current folder. Never write inside
   this skill's folder.
-- The same input always gives the same output, so running the script again is safe.
+- The same input always gives the same output, so running the script again is safe. A different entry for the
+  same date gets its own file (`-2`, `-3`, …); an existing file is never overwritten.
 - `references/format.md` has the full schema, the limits (for example 40 exercises, 12 rows each) and the
   text layout rules. Read it when a case is not covered above.

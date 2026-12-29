@@ -60,6 +60,15 @@
   function layer() { return doc.getElementById('layer'); }
   function focusables(el) { return Array.prototype.filter.call(el.querySelectorAll('button,input,textarea,select,a[href],[tabindex]:not([tabindex="-1"])'), function (n) { return !n.disabled && n.offsetParent !== null; }); }
 
+  /* 화면 자판이 창의 단추를 가리지 않게 — 아이폰은 자판이 올라와도 화면 배치를 줄이지 않으므로, 실제로 보이는 부분(visualViewport)에 맞춰 창을 올린다 */
+  var vv = root.visualViewport;
+  function fitKeyboard() {
+    var under = vv && openSheets.length && vv.scale < 1.02 ? Math.round(root.innerHeight - vv.height - vv.offsetTop) : 0, el = layer();
+    if (under > 60) { el.style.setProperty('--kb', under + 'px'); el.style.setProperty('--seen', Math.round(vv.height) + 'px'); }
+    else { el.style.removeProperty('--kb'); el.style.removeProperty('--seen'); }
+  }
+  if (vv) { vv.addEventListener('resize', fitKeyboard); vv.addEventListener('scroll', fitKeyboard); }
+
   var openSheets = [];
   /* 창 — { title, body:Node, foot:[{ label, kind:'pri'|'danger'|'', icon, onClick(api) }], onClose } → { close, el, body } */
   function openSheet(o) {
@@ -80,7 +89,7 @@
       })));
     }
     function onKey(e) {
-      if (openSheets[openSheets.length - 1] !== api) return;
+      if (openSheets[openSheets.length - 1] !== api || e.isComposing || e.keyCode === 229) return;   /* 한글을 조합하는 중의 Esc는 조합을 끝내는 것 */
       if (e.key === 'Escape') { e.preventDefault(); close(); return; }
       if (e.key !== 'Tab') return;
       var f = focusables(sheet); if (!f.length) { e.preventDefault(); return; }
@@ -101,7 +110,7 @@
     back.addEventListener('click', function () { close(); });
     doc.addEventListener('keydown', onKey, true);
     layer().appendChild(back); layer().appendChild(sheet);
-    openSheets.push(api);
+    openSheets.push(api); fitKeyboard();
     doc.documentElement.style.overflow = 'hidden';
     void sheet.offsetHeight;   /* 처음 자리를 그린 뒤 올라오게 */
     back.classList.add('on'); sheet.classList.add('on');
@@ -134,7 +143,9 @@
       menu.appendChild(h('button', { type: 'button', role: 'menuitem', class: it.danger ? 'danger' : '', disabled: !!it.disabled, html: ic(it.icon) + esc(it.label),
         onclick: function () { close(); it.onClick(); } }));
     });
-    layer().appendChild(menu);
+    /* 투명한 막 — 메뉴를 닫으려고 바깥을 누른 것이 그 밑의 단추까지 누르지 않게 */
+    var veil = h('div', { class: 'menu-veil', onclick: function () { close(); } });
+    layer().appendChild(veil); layer().appendChild(menu);
     var r = anchor.getBoundingClientRect(), mw = menu.offsetWidth, mh = menu.offsetHeight, vw = root.innerWidth, vh = root.innerHeight;
     var left = Math.max(12, Math.min(r.right - mw, vw - mw - 12)), below = r.bottom + 6 + mh <= vh - 12;
     var top = below ? r.bottom + 6 : Math.max(12, r.top - 6 - mh);
@@ -142,7 +153,6 @@
     menu.style.setProperty('--ox', Math.round(r.right - left - r.width / 2) + 'px'); menu.style.setProperty('--oy', below ? '0%' : '100%');
     void menu.offsetHeight; menu.classList.add('on');
     anchor.setAttribute('aria-expanded', 'true');
-    function onDown(e) { if (!menu.contains(e.target)) close(); }
     function onKey(e) {
       if (e.key === 'Escape') { e.preventDefault(); close(); try { anchor.focus(); } catch (err) { /* 그냥 둔다 */ } return; }
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -151,7 +161,8 @@
     }
     function close() {
       if (menuClose !== close) return; menuClose = null;
-      doc.removeEventListener('pointerdown', onDown, true); doc.removeEventListener('keydown', onKey, true);
+      if (veil.parentNode) veil.parentNode.removeChild(veil);
+      doc.removeEventListener('keydown', onKey, true);
       root.removeEventListener('scroll', close, true); root.removeEventListener('resize', close);
       anchor.removeAttribute('aria-expanded'); menu.classList.remove('on');
       root.setTimeout(function () { if (menu.parentNode) menu.parentNode.removeChild(menu); }, 160);
@@ -159,7 +170,7 @@
     menuClose = close;
     root.setTimeout(function () {
       if (menuClose !== close) return;
-      doc.addEventListener('pointerdown', onDown, true); doc.addEventListener('keydown', onKey, true);
+      doc.addEventListener('keydown', onKey, true);
       root.addEventListener('scroll', close, true); root.addEventListener('resize', close);
     }, 0);
     var first = focusables(menu)[0]; if (first) { try { first.focus({ preventScroll: true }); } catch (e) { /* 그냥 둔다 */ } }

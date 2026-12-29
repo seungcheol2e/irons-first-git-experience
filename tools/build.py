@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "iron-log"
 APP_OUT = SKILL / "assets" / "app.html"
 ZIP_OUT = ROOT / "dist" / "iron-log.zip"
+SKILL_FILE_RE = re.compile(r"SKILL\.md|LICENSE(\.txt)?|assets/app\.html|references/[\w-]+\.md|scripts/[\w-]+\.py")   # 묶음에 넣을 파일
 ALLOWED_KEYS = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
 
 
@@ -59,7 +60,7 @@ def build_app():
 # ── ② 스킬 묶음 ──
 def check_skill(files):
     """claude.ai에 올릴 때 걸리는 것들을 미리 본다 (이름 · 설명 · 허용된 항목 · SKILL.md는 하나)."""
-    problems = []
+    problems = ["스킬 폴더에 있으면 안 되는 파일: " + n for n in files if not SKILL_FILE_RE.fullmatch(n)]   # 만든 일지가 섞여 올라가지 않게
     if [n for n in files if n.endswith("SKILL.md")] != ["SKILL.md"]:
         problems.append("SKILL.md는 스킬 폴더 바로 아래에 하나만 있어야 해요")
         return problems

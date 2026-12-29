@@ -15,7 +15,7 @@
   var dirty = false, saveTimer = 0, previewRaf = 0, blobTimer = 0;
   var pendingSet = null, settingsTimer = 0;                 /* 화면에는 반영했지만 아직 저장하지 않은 설정 */
   var shot = { version: 0, stale: false, blob: null, blobVersion: -1 };   /* 캡처용 PNG — 그릴 때마다 version이 오르고, 잠깐 뒤 그 판의 PNG를 만들어 둔다 */
-  var seen = { at: 0, day: '' };                            /* 마지막으로 쓰던 때 (켜 둔 채 날이 바뀌었는지 보려고) */
+  var seen = { at: 0, today: false }, AWAY = 3 * 3600 * 1000;   /* 마지막으로 쓰던 때 · 열 때 '오늘' 일지였는지 (켜 둔 채 날이 바뀌었는지 보려고) */
 
   /* ── 저장 ── */
   function touch() {
@@ -57,7 +57,7 @@
   function onExternal() {
     settings = mergedSettings();
     var theirs = S.getLog(log.id);
-    if (!dirty && theirs && theirs.updatedAt > log.updatedAt) { log = clone(theirs); renderAll(); }
+    if (!dirty && theirs && theirs.updatedAt > log.updatedAt) { var was = log.date; log = clone(theirs); if (log.date !== was) noteDay(); renderAll(); }
     applyAccent(); renderControls(); schedulePreview();
     if (tab === 'history') renderHistory();
   }
@@ -67,40 +67,43 @@
     var today = M.today(), cur = S.getLog(S.getCurrentId()), mine = cur && cur.date === today ? cur : S.findByDate(today);
     return mine ? clone(mine) : M.blankLog(today);
   }
-  function markSeen() { seen.at = Date.now(); seen.day = M.today(); }
+  function markSeen() { seen.at = Date.now(); }
+  function noteDay() { seen.today = log.date === M.today(); }   /* 일지를 열 때 · 날짜를 고칠 때만 — 자정을 넘겨 계속 쓰는 동안에는 바뀌지 않는다 */
   function onLeave() { flushSave(); flushSettings(); markSeen(); }
   /* 돌아왔을 때 — 다른 탭의 것을 읽고, 켜 둔 채로 날이 바뀌었으면 처음 열 때처럼 오늘 일지로 (어제 일지에 오늘 운동을 적지 않게).
      자정 무렵 잠깐 다녀온 것이면 쓰던 일지를 그대로 둔다 */
   function onReturn() {
     if (!log) return;
     S.refresh();
-    var empty = M.isEmpty(log), long = Date.now() - seen.at > 3 * 3600 * 1000;
-    if (seen.day && seen.day !== M.today() && log.date === seen.day && (empty || long)) {
+    var empty = M.isEmpty(log), long = Date.now() - seen.at > AWAY;
+    if (seen.today && log.date !== M.today() && (empty || long)) {
       setLog(todayLog(), empty ? null : { tab: 'write' });
       if (!empty) U.toast('날이 바뀌어 오늘 일지를 열었어요 · 지난 일지는 기록에 있어요', 3800);
     }
-    markSeen();
+    markSeen(); renderHeader();   /* 머리글의 '오늘'도 다시 본다 */
   }
+  /* 창을 켜 둔 채 밤을 넘긴 컴퓨터 — 돌아왔다는 신호가 없으므로 오래 쉬었다가 처음 만질 때 본다 */
+  function onTouchAfterRest() { if (Date.now() - seen.at > AWAY) onReturn(); else markSeen(); }
 
   /* ── 지금 일지 바꾸기 ── */
   function setLog(next, opts) {
     flushSave();
-    log = next;
+    log = next; noteDay();
     S.setCurrentId(M.isEmpty(log) ? '' : log.id);
     renderAll();
     if (opts && opts.tab) setTab(opts.tab);
   }
   /* 밖에서 온 일지 (링크 · 붙여넣기 · 스킬) — 같은 내용이 이미 있으면 그 일지를 연다 (두 번 열어도 하나만) */
-  function adopt(incoming, opts) {
+  function adopt(incoming, opts, from) {
     var same = S.findSame(incoming);
-    if (same) { setLog(clone(same), opts); return false; }
-    incoming.id = M.newId(); incoming.createdAt = incoming.updatedAt = Date.now();
+    if (same) { same = clone(same); if (from && same.from !== from) { same.from = from; S.putLog(same, { keepTime: true }); } setLog(same, opts); return false; }
+    incoming.id = M.newId(); incoming.from = from || ''; incoming.createdAt = incoming.updatedAt = Date.now();
     S.putLog(incoming, { keepTime: true });
     setLog(incoming, opts);
     return true;
   }
   function newLog() {
-    if (log && M.isEmpty(log)) { log.date = M.today(); renderAll(); setTab('write'); focusFirstName(); U.toast('새 일지예요'); return; }
+    if (log && M.isEmpty(log)) { log.date = M.today(); noteDay(); renderAll(); setTab('write'); focusFirstName(); U.toast('새 일지예요'); return; }
     setLog(M.blankLog(), { tab: 'write' });
     focusFirstName();
     U.toast('새 일지를 시작했어요');
@@ -172,9 +175,10 @@
       h('div', { class: 'ex-foot' }, [h('button', { type: 'button', class: 'link', 'data-act': 'row-add', text: '+ 무게 · 횟수가 다른 세트' }), lastEl(ex)])
     ]);
   }
-  /* 지난번 기록 — 숫자를 아직 안 적은 운동에만 보이고, 누르면 그대로 채운다 */
+  /* 지난번 기록 — 숫자를 아직 안 적은 운동에만 보이고, 누르면 그대로 채운다. 숫자만 적고 이름을 빠뜨렸으면 그렇다고 알린다 (이름이 없으면 카드에 안 나온다) */
   function lastEl(ex) {
     var empty = !ex.rows.some(function (r) { return r.kg || r.reps || r.sets; });
+    if (!empty && !ex.name) return h('span', { class: 'last need', text: '운동명을 적어 주세요' });
     var last = empty && ex.name ? S.lastRowsFor(ex.name, log.id) : null;
     if (!last) return null;
     var d = F.dateParts(last.date);
@@ -434,7 +438,7 @@
   }
   /* 이미지로 보기 — 바로 복사가 안 되는 곳에서도 길게 눌러 복사 · 저장할 수 있게 (공유 · 파일 저장 단추도) */
   function openImageSheet(reason) {
-    if (cardEmpty()) return;
+    if (cardEmpty() || U.sheetCount()) return;
     var name = fileName(), url = '', blobRef = null;
     var img = h('img', { alt: '운동일지 카드', draggable: 'true' });
     var why = reason === 'manual' ? '' : reason === 'unsupported' ? '이 브라우저는 이미지를 바로 복사하지 못해요. ' : '여기서는 바로 복사가 막혀 있어요. ';
@@ -589,13 +593,15 @@
     renderAll(); touch();
     return add.length;
   }
+  var drafts = {};   /* 넣지 않고 닫은 글 — 창 바깥을 잘못 눌러도 다시 열면 그대로 있다 */
   function openImportSheet(mode) {
-    var result = { kind: 'none', warnings: [] }, timer = 0, api;
+    var result = { kind: 'none', warnings: [] }, timer = 0, used = false, api;
     var ta = h('textarea', { spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', 'aria-label': '붙여넣을 내용',
       placeholder: '예)\n어제 · 1시간 15분\n가슴 · 삼두\n위치: 동네 헬스장\n벤치프레스 60kg 10회 5세트\n딥스 12회 3세트' });
     var found = h('div', { class: 'found', hidden: true, role: 'status' });
     var file = h('input', { type: 'file', accept: '.json,.txt,application/json,text/plain', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
     var pick = h('button', { type: 'button', class: 'link', text: '파일에서 불러오기', onclick: function () { file.click(); } });
+    var wipe = h('button', { type: 'button', class: 'link', hidden: true, text: '모두 지우기', onclick: function () { ta.value = ''; refresh(); ta.focus(); } });
     file.addEventListener('change', function () {
       var f = file.files && file.files[0]; if (!f) return;
       if (f.size > 5 * 1024 * 1024) { U.toast('파일이 너무 커요'); return; }
@@ -607,11 +613,14 @@
     function btn(id) { return api.el.querySelector('#' + id); }
     function refresh() {
       result = P.parseAny(ta.value);
-      var bNew = btn('imp-new'), bAdd = btn('imp-add'), lines = [], head = '';
+      var bNew = btn('imp-new'), bAdd = btn('imp-add'), lines = [], head = '', blank = M.isEmpty(log), other = false;
       var list = null;
+      wipe.hidden = !ta.value;
       bNew.hidden = true; bAdd.disabled = true; bAdd.textContent = '넣기';
       if (result.kind === 'log') {
-        var l = result.log, d = F.dateParts(l.date), exs = F.visibleExercises(l), n = exs.length, bits = [];
+        if (!result.dated && blank) result.log.date = log.date;   /* 날짜를 먼저 골라 두었으면 그 날짜로 */
+        other = !blank && result.dated && result.log.date !== log.date;
+        var l = result.log, d = result.dated || blank ? F.dateParts(l.date) : null, exs = F.visibleExercises(l), n = exs.length, bits = [];
         if (n) list = h('ul', {}, exs.map(function (ex) { return h('li', {}, [h('b', { text: ex.name }), h('span', { text: ex.rows.map(F.rowText).join(' / ') || '숫자 없음' })]); }));   /* 어떻게 읽었는지 넣기 전에 보여 준다 */
         if (d) bits.push(d.md + ' (' + d.dow + ')');
         if (F.duration(l.minutes)) bits.push(F.duration(l.minutes));
@@ -619,11 +628,14 @@
         if (l.place) bits.push(l.place);
         head = (n ? n + '종목을 찾았어요' : '운동은 못 찾았어요') + (bits.length ? ' · ' + bits.join(' · ') : '');
         bAdd.disabled = false;
-        if (!M.isEmpty(log)) { bNew.hidden = false; bAdd.textContent = '지금 일지에 추가'; }
+        if (!blank) { bNew.hidden = false; bAdd.textContent = '지금 일지에 추가'; }
+        if (other) lines.push('지금 열린 일지(' + F.dateParts(log.date).md + ')와 날짜가 달라요');
       } else if (result.kind === 'backup') {
         head = '백업에서 기록 ' + result.logs.length + '개를 찾았어요';
         bAdd.disabled = false; bAdd.textContent = '기록에 합치기';
       } else if (ta.value.trim()) head = '읽을 수 있는 내용이 없어요';
+      /* 다른 날의 일지면 '새 일지로'가 으뜸 단추 (오른쪽 · 색) — 두 날이 한 일지에 섞이지 않게 */
+      bNew.className = other ? 'pri' : ''; bAdd.className = other ? '' : 'pri'; bNew.parentNode.appendChild(other ? bNew : bAdd);
       (result.warnings || []).slice(0, 4).forEach(function (w) { lines.push(w); });
       found.hidden = !head; found.textContent = '';
       found.classList.toggle('bad', result.kind === 'none');
@@ -634,6 +646,8 @@
       }
     }
     function apply(asNew) {
+      root.clearTimeout(timer); refresh();   /* 방금 친 글자까지 */
+      used = result.kind !== 'none';
       if (result.kind === 'backup') {
         var r = S.importLogs(result.logs);
         renderHistory(); api.close();
@@ -642,6 +656,7 @@
       }
       if (result.kind !== 'log') return;
       api.close();
+      if (result.settings) changeSettings(result.settings);   /* 링크를 눌러 연 것과 같게 */
       if (asNew || M.isEmpty(log)) { var fresh = adopt(result.log, { tab: 'write' }); U.toast(fresh ? '일지에 넣었어요' : '같은 기록이 있어 그 일지를 열었어요'); }
       else { var n = appendExercises(result.log); setTab('write'); U.toast(n ? '운동 ' + n + '개를 추가했어요' : '추가할 운동이 없어요'); }
     }
@@ -649,10 +664,11 @@
       title: mode === 'restore' ? '가져오기' : '빠른 입력',
       body: h('div', {}, [
         h('p', { class: 'sub', text: mode === 'restore' ? '백업 내용 · 링크 · 운동을 적은 글을 붙여넣으세요.' : '한 줄에 운동 하나씩 적거나 붙여넣으세요. 무게는 안 써도 돼요.' }),
-        ta, found, h('p', {}, [pick, file])]),
+        ta, found, h('p', { class: 'links' }, [pick, file, wipe])]),
       foot: [{ label: '새 일지로', id: 'imp-new', onClick: function () { apply(true); } }, { label: '넣기', kind: 'pri', id: 'imp-add', onClick: function () { apply(false); } }],
-      focus: 'textarea'
+      focus: 'textarea', onClose: function () { root.clearTimeout(timer); drafts[mode] = used ? '' : ta.value; }
     });
+    ta.value = drafts[mode] || '';
     ta.addEventListener('input', function () { root.clearTimeout(timer); timer = root.setTimeout(refresh, 120); });
     refresh();
   }
@@ -669,12 +685,26 @@
   }
   function hashPayload() { var m = /[#&]log=([A-Za-z0-9_\-]+)/.exec(root.location.hash || ''); return m ? (M.decodePayload(m[1]) || false) : null; }   /* 없으면 null · 깨졌으면 false */
   function clearHash() { try { root.history.replaceState(null, '', root.location.pathname + root.location.search); } catch (e) { /* 그냥 둔다 */ } }
-  function takeIncoming(payload) {
+  /* 이 탭에서 벌써 읽은 것인가 (새로 고침 · 브라우저가 되살린 탭) — 탭을 닫으면 잊는다 */
+  function sameTab(key) { try { var ss = root.sessionStorage, was = ss.getItem('ironlog.embed'); ss.setItem('ironlog.embed', key); return was === key; } catch (e) { return false; } }
+  /* 링크 · 심어 둔 일지. 전에 넣은 것이면(고쳤더라도) 그 일지를 연다 — 원본을 또 넣어 고친 것과 나란히 두지 않게.
+     심어 둔 파일은 열 때마다 여기로 오므로, 그 안의 설정(색 · 불투명도)도 처음 한 번만 따른다. 링크는 누를 때마다 따른다 */
+  function takeIncoming(payload, embedded) {
     var r = P.fromObject(payload);
-    if (r.kind === 'backup') { var res = S.importLogs(r.logs); renderHistory(); U.toast('기록 ' + res.added + '개를 넣었어요'); return false; }
     if (r.kind !== 'log') return false;
-    if (r.settings) changeSettings(r.settings);
-    adopt(r.log, { tab: r.view === 'write' ? 'write' : 'preview' });
+    var key = M.fingerprint(M.contentKey(r.log)), from = key + '-' + M.fingerprint(JSON.stringify(r.settings || null)), mine = S.findFrom(key);
+    var opts = { tab: r.view === 'write' ? 'write' : 'preview' };
+    if (embedded && S.isPersistent() && sameTab(key)) {   /* 새로 고친 것 — 보던 일지 그대로 (다른 일지를 쓰던 중일 수도, 이 일지를 지웠을 수도 있다) */
+      var cur = S.getLog(S.getCurrentId());
+      if (cur && !(mine && mine.id === cur.id)) { setLog(clone(cur), { tab: 'write' }); return true; }
+      if (!mine) return false;
+    }
+    if (r.settings && !(embedded && mine && mine.from === from)) changeSettings(r.settings);
+    if (!mine) { adopt(r.log, opts, from); return true; }
+    mine = clone(mine);
+    if (mine.from !== from) { mine.from = from; S.putLog(mine, { keepTime: true }); }
+    if (!embedded && !M.sameContent(mine, r.log)) root.setTimeout(function () { U.toast('전에 넣은 일지예요 · 고친 내용 그대로 열었어요', 3200); }, 300);
+    setLog(mine, opts);
     return true;
   }
   function onHashChange() {
@@ -697,8 +727,8 @@
     var fd = $('f-date');
     function onDate() {
       var v = M.cleanDate(fd.value);
-      if (!v) { if (!fd.value) fd.value = log.date; return; }   /* 비우면 되돌린다 (날짜는 꼭 있어야 하니까) */
-      if (v !== log.date) { log.date = v; touch(); }
+      if (!v) return;   /* 치는 도중 잠깐 없는 날짜(11월 31일)가 되면 빈 값이 온다 — 여기서 되돌리면 치던 것이 망가지므로 칸을 떠날 때 되돌린다 */
+      if (v !== log.date) { log.date = v; noteDay(); touch(); }
     }
     fd.addEventListener('input', onDate); fd.addEventListener('change', onDate); fd.addEventListener('blur', function () { if (!M.cleanDate(fd.value)) fd.value = log.date; });
     $('f-hours').addEventListener('input', function () { readDuration(false); });
@@ -729,7 +759,9 @@
 
     root.addEventListener('pagehide', onLeave); root.addEventListener('blur', markSeen);
     doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'hidden') onLeave(); else { onReturn(); schedulePreview(); } });   /* 다른 앱에 다녀오면 캔버스가 비워져 있을 수 있다 */
-    root.addEventListener('pageshow', function (e) { onReturn(); if (e.persisted) schedulePreview(); }); root.addEventListener('focus', onReturn);
+    root.addEventListener('pageshow', function (e) { onReturn(); renderMeta(); renderControls(); if (e.persisted) schedulePreview(); });   /* 브라우저가 칸에 옛 값을 채워 넣었을 수 있다 */
+    root.addEventListener('focus', onReturn);
+    doc.addEventListener('pointerdown', onTouchAfterRest, true); doc.addEventListener('keydown', onTouchAfterRest, true);
     root.addEventListener('hashchange', onHashChange);
     if (root.matchMedia) { var mq = root.matchMedia('(min-width:980px)'), re = function () { setTabQuiet(); schedulePreview(); };   /* 배치가 바뀔 때도 (위와 같은 까닭) */
       if (mq.addEventListener) mq.addEventListener('change', re); else if (mq.addListener) mq.addListener(re); }
@@ -752,14 +784,14 @@
     }
     if (!opened) {
       var embed = readEmbed();
-      if (embed) { opened = takeIncoming(embed); if (opened) firstTab = tab; }
+      if (embed) { opened = takeIncoming(embed, true); if (opened) firstTab = tab; }
     }
     if (!opened) {
       var p = hashPayload();
       if (p !== null) { clearHash(); if (p) { opened = takeIncoming(p); if (opened) firstTab = tab; } if (!opened) root.setTimeout(function () { U.toast('링크를 읽지 못했어요 (잘렸거나 깨졌어요)', 3200); }, 300); }
     }
     if (!opened) log = todayLog();
-    applyAccent(); renderAll(); setTab(firstTab); markSeen();
+    noteDay(); applyAccent(); renderAll(); setTab(firstTab); markSeen();
     $('persist-note').hidden = S.isPersistent();
     doc.documentElement.classList.add('ready');
   }

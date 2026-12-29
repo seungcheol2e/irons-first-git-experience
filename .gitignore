@@ -3,3 +3,6 @@ __pycache__/
 .DS_Store
 node_modules/
 test-results/
+iron-log-20*.html
+iron-log-20*.png
+iron-log-backup-*.json

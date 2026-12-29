@@ -47,7 +47,7 @@ test('본보기 글은 앱의 빠른 입력이 그대로 다시 읽는다', () =
 // 씨앗이 정해진 난수 (언제 돌려도 같은 사례)
 function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const NAMES = ['벤치프레스', '스쿼트', '데드리프트', 'Overhead Press', '  랫  풀다운  ', '덤벨\t컬', '풀업 (와이드)', 'RDL 💪', "O'Brien 프레스", '사이드 "레터럴" 레이즈', '</script><!-- & <b>', '\\백슬래시', '아'.repeat(70), 'Zercher—Squat', '레그\u00a0프레스', '1분 플랭크', 'ㅎ'];
-const PLACES = ['', '', '', '동네 헬스장', '스포애니 강남점 2층', '  집  ', 'Gym "A" <b>&', '한강공원 30분 코스', '위'.repeat(50), 'ㅂㅔㄴ\u1100\u1161'];
+const PLACES = ['', '', '', '열아홉'.repeat(13) + ' 뒤는 잘린다', '동네 헬스장', '스포애니 강남점 2층', '  집  ', 'Gym "A" <b>&', '한강공원 30분 코스', '위'.repeat(50), 'ㅂㅔㄴ\u1100\u1161'];
 const TITLES = ['', '', '가슴 · 삼두', '하체', 'Push Day', ' 등\n이두 ', '제목'.repeat(30), '<i>&amp;</i>'];
 function randomLog(r) {
   const pick = (a) => a[Math.floor(r() * a.length)];
@@ -141,7 +141,7 @@ test('명령줄 — 파일을 쓰고, 잘못된 입력은 어느 항목이 틀�
     assert.equal(noHtml.status, 0, noHtml.stderr);
     assert.match(noHtml.stdout, /^\[일지\]\nWORKOUT LOG\n2026\.12\.29 \(화\)\n\n1\. 스쿼트 — 100kg × 5회 × 5세트\n\n1종목 · 5세트 · 볼륨 2,500kg\n\n\[앱에서 열기\]\nhttps:/);
     assert.ok(!noHtml.stdout.includes('[앱 파일]'));
-    assert.match(noHtml.stderr, /날짜가 없어 오늘\(2026-12-29\)/);
+    assert.equal(noHtml.stderr, '');   // 날짜를 말하지 않으면 오늘 — 당연한 것은 알리지 않는다
 
     const bad = [
       ['{"exercises":[{"name":"풀업","weight":10}]}', /exercises\[1\].*weight/],
@@ -159,6 +159,40 @@ test('명령줄 — 파일을 쓰고, 잘못된 입력은 어느 항목이 틀�
       assert.match(r.stderr, re, input);
       assert.equal(r.stdout, '');
     }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('같은 날 일지를 여러 번 만들어도 앞의 파일을 덮어쓰지 않는다', async () => {
+  const fs = await import('node:fs'), os = await import('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ironlog-'));
+  const make = (name) => path.basename(JSON.parse(cli(['--out-dir', dir, '--format', 'json'], JSON.stringify({ date: '2026-12-28', exercises: [{ name, reps: 10 }] })).stdout).html_path);
+  try {
+    assert.equal(make('풀업'), 'iron-log-2026-12-28.html');
+    assert.equal(make('딥스'), 'iron-log-2026-12-28-2.html');
+    assert.equal(make('런지'), 'iron-log-2026-12-28-3.html');
+    assert.equal(make('풀업'), 'iron-log-2026-12-28.html', '같은 일지면 같은 파일');
+    assert.equal(make('딥스'), 'iron-log-2026-12-28-2.html');
+    assert.equal(fs.readdirSync(dir).length, 3);
+    assert.ok(fs.readFileSync(path.join(dir, 'iron-log-2026-12-28.html'), 'utf8').includes('"name":"풀업"'));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('만든 일지가 스킬 묶음에 섞여 들어가지 않는다', async () => {
+  const fs = await import('node:fs'), os = await import('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ironlog-')), copy = path.join(dir, 'repo'), skill = path.join(copy, 'skills', 'iron-log');
+  try {
+    for (const p of ['skills/iron-log', 'tools', 'css', 'js', 'icons', 'index.html', 'dist']) fs.cpSync(path.join(root, p), path.join(copy, p), { recursive: true });
+    // 스킬 폴더 안에서 돌려도 거기에는 쓰지 않는다 (어디에 쓸지 고르는 함수만 부른다 — 이 기계에 공용 폴더가 있든 없든 같게)
+    const where = (cwd) => spawnSync('python3', ['-B', '-c', 'import os,sys; sys.path.insert(0,sys.argv[1]); import make_log as m; from pathlib import Path; real=Path.is_dir; Path.is_dir=lambda s: False if str(s)=="/mnt/user-data/outputs" else real(s); print(m.out_dir())', path.join(skill, 'scripts')], { cwd, encoding: 'utf8', env: { ...process.env, OUTPUT_DIR: '', TMPDIR: dir } }).stdout.trim();
+    assert.equal(where(skill), dir);
+    assert.equal(where(path.join(skill, 'scripts')), dir);
+    assert.equal(fs.realpathSync(where(copy)), fs.realpathSync(copy));
+    // 그래도 섞여 있으면 묶음을 만들지 않고 알려 준다
+    const check = () => spawnSync('python3', ['-B', path.join(copy, 'tools', 'build.py'), '--check'], { encoding: 'utf8' });
+    assert.equal(check().status, 0);
+    fs.writeFileSync(path.join(skill, 'iron-log-2026-12-28.html'), 'x');
+    assert.equal(check().status, 1);
+    assert.match(check().stdout, /있으면 안 되는 파일: iron-log-2026-12-28\.html/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

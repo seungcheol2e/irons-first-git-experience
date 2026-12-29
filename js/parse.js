@@ -426,7 +426,7 @@
     return { log: log, warnings: warnings, found: found };
   }
 
-  /* 붙여넣은 것이 무엇이든 읽는다 → { kind:'log'|'backup'|'none', log?, logs?, settings?, warnings }
+  /* 붙여넣은 것이 무엇이든 읽는다 → { kind:'log'|'backup'|'none', log?, dated? (날짜가 적혀 있었는지), logs?, settings?, warnings }
      · JSON 일지 하나 ({date, exercises}) · 감싼 것 ({log, settings}) · 백업 ({app:'iron-log', logs:[…]}) · 링크 (…#log=…) · 글 */
   function parseAny(text, opts) {
     var s = String(text || '').trim();
@@ -447,7 +447,7 @@
     }
     var r = parseText(s, opts);
     if (!r.found.exercises && !r.found.title && !r.found.place && !r.found.minutes) return { kind: 'none', warnings: r.warnings.concat(['운동을 찾지 못했어요']) };
-    return { kind: 'log', log: r.log, warnings: r.warnings };
+    return { kind: 'log', log: r.log, dated: r.found.date, warnings: r.warnings };
   }
   function fromObject(o) {
     if (Array.isArray(o)) o = { logs: o };
@@ -459,7 +459,7 @@
     var src = o && o.log && typeof o.log === 'object' ? o.log : o;
     var log = src && Array.isArray(src.exercises) ? M.normalizeLog(src) : null;
     if (!log) return { kind: 'none', warnings: ['일지 모양이 아니에요'] };
-    return { kind: 'log', log: log, settings: o && o.settings && typeof o.settings === 'object' ? o.settings : null, view: o && typeof o.view === 'string' ? o.view : '', warnings: [] };
+    return { kind: 'log', log: log, dated: !!M.cleanDate(src.date), settings: o && o.settings && typeof o.settings === 'object' ? o.settings : null, view: o && typeof o.view === 'string' ? o.view : '', warnings: [] };
   }
 
   root.IronParse = { parseText: parseText, parseCanonical: parseCanonical, parseAny: parseAny, fromObject: fromObject };

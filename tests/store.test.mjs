@@ -107,6 +107,29 @@ test('백업 — 내보냈다가 다시 넣으면 그대로, 두 번 넣어도 �
   assert.equal(JSON.stringify(b.S.exportBackup().logs), JSON.stringify(backup.logs));
 });
 
+test('백업 — 이름을 아직 안 적은 운동의 숫자도 빠뜨리지 않는다', () => {
+  const a = tab(disk());
+  a.S.putLog(a.M.normalizeLog({ date: '2026-12-29', title: '쓰는 중', exercises: [{ name: '스쿼트', rows: [{ kg: 100, reps: 5, sets: 5 }, {}] }, { name: '', rows: [{ kg: 60, reps: 10 }, {}] }, { name: '', rows: [{}] }] }));
+  const backup = JSON.parse(JSON.stringify(a.S.exportBackup()));
+  assert.deepEqual(backup.logs[0].exercises, [{ name: '스쿼트', rows: [{ kg: 100, reps: 5, sets: 5 }] }, { name: '', rows: [{ kg: 60, reps: 10 }] }]);
+  const b = tab(disk());
+  b.S.importLogs(backup.logs);
+  assert.deepEqual([...b.S.listLogs()[0].exercises].map((e) => [e.name, e.rows[0].kg]), [['스쿼트', 100], ['', 60]]);
+});
+
+test('링크 · 스킬 파일에서 온 일지는 고친 뒤에도 찾는다 (그 표시는 백업 · 링크에 나가지 않는다)', () => {
+  const d = disk(), a = tab(d), log = mk(a, '스킬이 만든 것'), key = a.M.fingerprint(a.M.contentKey(log));
+  log.from = key + '-' + a.M.fingerprint('null');
+  a.S.putLog(log);
+  assert.equal(a.S.findFrom(key).id, log.id);
+  log.title = '고친 것'; a.S.putLog(log);
+  assert.equal(tab(d).S.findFrom(key).title, '고친 것');
+  assert.equal(a.S.findFrom('없는것'), null);
+  assert.equal(JSON.stringify(a.S.exportBackup()).includes(key), false);
+  assert.equal(a.M.normalizeLog({ from: '<b>', exercises: [] }).from, '');
+  const keys = new Set(); for (let i = 0; i < 20000; i++) keys.add(a.M.fingerprint('일지 ' + i)); assert.equal(keys.size, 20000);
+});
+
 test('써 본 위치는 최근 것 먼저 · 겹치지 않게', () => {
   const a = tab(disk());
   a.S.putLog(mk(a, '1', '2026-12-01', { place: '집' }));

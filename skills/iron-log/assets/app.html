@@ -110,11 +110,12 @@ h1,h2,h3,p{margin:0}
 .sec-head h2{font-size:var(--t-title2);font-weight:700;letter-spacing:-.022em}
 .sec-head .count{flex:1;color:var(--hint);font-size:var(--t-body);font-weight:600;font-variant-numeric:tabular-nums}
 .hint,.empty,.banner{word-break:keep-all;text-wrap:balance}
+.nb{white-space:nowrap}
 .hint{margin-top:var(--s3);color:var(--hint);font-size:var(--t-sub);line-height:1.5}
 .hint b{color:var(--ink2);font-weight:600}
 .center{text-align:center}
 .empty{margin:var(--s6) 0;color:var(--hint);font-size:var(--t-body);text-align:center;line-height:1.6}
-.banner{margin:0 0 var(--s3);padding:10px 14px;border-radius:var(--r-sm);background:rgba(255,204,0,.16);color:#7A5200;font-size:var(--t-sub);line-height:1.5}
+.banner{margin:6px 0 var(--s3);padding:10px 14px;border-radius:var(--r-sm);background:rgba(255,204,0,.16);color:#7A5200;font-size:var(--t-sub);line-height:1.5}
 
 /* 단추 — 주 단추 = 포인트 색 알약 하나 · 보통 단추 = 옅은 회색 칠 + 검은 글자 */
 button.pri,.row2 button,.btn-add,.sheet-foot button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 18px;border:0;border-radius:var(--r-pill);
@@ -190,13 +191,16 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
 .ex input.ex-name{flex:1;min-width:0;min-height:40px;padding:0 2px;border:0;border-radius:0;background:transparent;box-shadow:none;font-size:var(--t-head);font-weight:600;letter-spacing:-.015em}
 .ex input.ex-name:focus{background:transparent;box-shadow:none}
 .rows{display:grid;gap:6px;margin-top:4px}
-.row{display:grid;grid-template-columns:minmax(0,1.12fr) auto minmax(0,1fr) auto minmax(0,1fr) auto;align-items:center;gap:5px}
+.row{display:grid;grid-template-columns:minmax(0,1.3fr) auto minmax(0,1fr) auto minmax(0,1.02fr) auto;align-items:center;gap:5px}   /* 무게 칸이 가장 넓다 (102.5) */
+.row .num:has(input:placeholder-shown) span{display:none}   /* 빈 칸에는 '세트'만, 적으면 '5 세트' */
 .row .x{color:var(--g3);font-size:14px;font-weight:600}
 .row .ibtn{width:32px;height:32px;margin-right:-6px}
 .row.solo .ibtn{display:none}
 .ex-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);min-height:36px;margin-top:2px}
 .link{padding:6px 2px;border:0;border-radius:8px;background:transparent;color:var(--ga-ink);font-size:var(--t-sub);font-weight:600}
 .link:active{opacity:.6}
+.links{display:flex;gap:var(--s4)}
+.last.need{color:#8A5A00;font-weight:600}
 .last{color:var(--hint);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* ── 미리보기 — 카드 이미지가 놓이는 자리 (투명 무늬 · 사진 흉내 바탕) ── */
@@ -262,7 +266,7 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
 #layer{position:relative;z-index:50}
 .back{position:fixed;inset:0;background:rgba(10,14,25,.28);opacity:0;transition:opacity .22s ease}
 .back.on{opacity:1}
-.sheet{position:fixed;left:0;right:0;bottom:0;display:flex;flex-direction:column;max-width:560px;max-height:calc(100dvh - 40px - env(safe-area-inset-top));margin:0 auto;
+.sheet{position:fixed;left:0;right:0;bottom:var(--kb,0px);display:flex;flex-direction:column;max-width:560px;max-height:calc(var(--seen,100dvh) - 40px - env(safe-area-inset-top));margin:0 auto;
   border-radius:var(--r-xl) var(--r-xl) 0 0;background:var(--lg-sheen),linear-gradient(rgba(255,255,255,.9),rgba(248,248,252,.82));-webkit-backdrop-filter:blur(18px) saturate(180%) brightness(1.02);backdrop-filter:blur(18px) saturate(180%) brightness(1.02);
   box-shadow:var(--lg-in),var(--e3);transform:translateY(102%);transition:transform .28s cubic-bezier(.2,.8,.2,1)}
 .sheet.on{transform:none}
@@ -286,6 +290,7 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
 .found li b{font-weight:600;min-width:0;overflow-wrap:anywhere}
 .found li span{flex:0 1 auto;max-width:62%;text-align:right;color:var(--ink2)}
 .found small{display:block;margin-top:4px;font-weight:500;opacity:.9}
+.menu-veil{position:fixed;inset:0}
 .menu{position:fixed;min-width:208px;max-width:calc(100vw - 24px);padding:6px;border-radius:var(--r-md);background:var(--lg-sheen),var(--lg-tint2);-webkit-backdrop-filter:blur(18px) saturate(180%) brightness(1.02);backdrop-filter:blur(18px) saturate(180%) brightness(1.02);
   box-shadow:var(--lg-in),var(--lg-out2);opacity:0;transform:scale(.96);transform-origin:var(--ox,100%) var(--oy,0%);transition:opacity .14s ease,transform .14s ease}
 .menu.on{opacity:1;transform:none}
@@ -320,15 +325,19 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
   .hdr::before{position:fixed;inset:0 0 auto;height:92px}
   .stage canvas{max-height:max(340px,calc(100vh - 452px));object-fit:contain}   /* 긴 카드는 잘리지 않고 통째로 줄어 보인다 */
   .dock{position:relative;bottom:auto}
-  .sheet{bottom:auto;top:50%;border-radius:var(--r-xl);transform:translateY(-46%) scale(.98);opacity:0;transition:transform .2s ease,opacity .2s ease;max-height:calc(100vh - 80px)}
+  .sheet{bottom:auto;top:calc(50% - var(--kb,0px)/2);border-radius:var(--r-xl);transform:translateY(-46%) scale(.98);opacity:0;transition:transform .2s ease,opacity .2s ease;max-height:calc(var(--seen,100vh) - 80px)}
   .sheet.on{transform:translateY(-50%);opacity:1}
   .toast{top:auto;bottom:32px;transform:translate(-50%,10px)}
 }
 @media (max-width:979px) and (max-height:480px){.dock{position:relative;bottom:auto}}   /* 낮은 화면(가로로 눕힌 휴대전화)에서는 띄우지 않는다 */
+@media (max-width:374px){
+  .row .num{padding:0 8px 0 2px}.row .num input[type=text]{padding:0 3px 0 4px}
+}
 @media (max-width:359px){
   .ctl-row .lbl{min-width:60px}.row{gap:3px}.num{padding-right:7px}
   input[type=date]::-webkit-calendar-picker-indicator{display:none}   /* 날짜 끝이 아이콘에 가리지 않게 (눌러도 달력은 그대로 열린다) */
 }
+@media (max-width:339px){.row{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.02fr) auto;gap:5px}.row .x{display:none}}
 @media (hover:hover){
   .hbtn:hover{background:var(--press)}.ibtn:hover{background:var(--fill)}.row2 button:hover,.sheet-foot button:not(.pri):hover{background:var(--fill2)}
   .item-main:hover{background:rgba(118,118,128,.06)}.menu button:not(:disabled):hover{background:rgba(var(--ar),.1)}.tabbar button:not(.on):hover{background:var(--press)}
@@ -362,13 +371,14 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
     </div>
   </header>
 
+  <p class="banner" id="persist-note" role="status" hidden>지금 화면에서는 기록을 저장할 수 없어요. 창을 닫기 전에 캡처하거나 ‘기록’에서 백업을 내보내 두세요.</p>
   <main class="main">
     <!-- ① 작성 -->
     <section class="pane pane-write" id="pane-write" aria-label="작성">
       <div class="card meta">
         <div class="frow">
           <label class="fld fld-date"><span class="lbl">날짜</span>
-            <input type="date" id="f-date" required>
+            <input type="date" id="f-date" required autocomplete="off">
           </label>
           <div class="fld fld-dur" role="group" aria-labelledby="lbl-dur"><span class="lbl" id="lbl-dur">운동 시간</span>
             <div class="dur">
@@ -436,7 +446,7 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
           </div>
         </div>
       </div>
-      <p class="hint center">인스타그램 스토리에서 <b>Aa</b>(글자)를 누르고, 커서를 길게 눌러 <b>붙여넣기</b> 하세요.<br>안 되면 ‘이미지로 보기’에서 저장해 사진으로 넣으면 돼요.</p>
+      <p class="hint center">인스타그램 스토리에서 <span class="nb"><b>Aa</b>(글자)를</span> 누르고, 커서를 길게 눌러 <b>붙여넣기</b> 하세요.<br>안 되면 ‘이미지로 보기’에서 저장해 사진으로 넣으면 돼요.</p>
     </section>
 
     <!-- ③ 기록 -->
@@ -444,7 +454,6 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
       <div class="sec-head">
         <h2>기록</h2><span class="count" id="hist-count"></span>
       </div>
-      <p class="banner" id="persist-note" hidden>지금 화면에서는 기록을 저장할 수 없어요. 창을 닫기 전에 백업을 내보내 두세요.</p>
       <div id="hist-list"></div>
       <p class="empty" id="hist-empty">아직 기록이 없어요.<br>운동을 적으면 자동으로 여기에 모여요.</p>
       <div class="row2">
@@ -582,7 +591,7 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
     if (v === null || v === undefined) return '';
     var s = String(v).replace(/[\u0000-\u001F\u007F\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim();
     if (s.normalize) s = s.normalize('NFC');   /* 맥에서 온 글은 'ㅂㅔㄴ'처럼 풀려 있을 수 있다 */
-    return Array.from(s).slice(0, max).join('');
+    return Array.from(s).slice(0, max).join('').trim();
   }
   function cleanDate(v) { return F.parseDate(typeof v === 'string' ? v.trim() : '') ? v.trim() : ''; }
 
@@ -611,6 +620,7 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
       minutes: cleanNum(raw.minutes, LIMITS.minutes, 1) || 0,
       title: cleanText(raw.title, LIMITS.title),
       place: cleanText(raw.place, LIMITS.place),
+      from: typeof raw.from === 'string' && /^[a-z0-9-]{1,40}$/.test(raw.from) ? raw.from : '',   /* 링크 · 스킬이 준 파일에서 온 일지면 그 표시 (IronApp.takeIncoming) */
       exercises: [],
       createdAt: typeof raw.createdAt === 'number' && isFinite(raw.createdAt) ? raw.createdAt : now,
       updatedAt: typeof raw.updatedAt === 'number' && isFinite(raw.updatedAt) ? raw.updatedAt : now
@@ -657,6 +667,12 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
       }) };
     });
     return out;
+  }
+  /* 글 → 짧은 표시 (같은 글이면 늘 같은 것 · 비밀용이 아니다) */
+  function fingerprint(text) {
+    var a = 0x811c9dc5, b = 0x1000193, i, c;
+    for (i = 0; i < text.length; i++) { c = text.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193) >>> 0; b = Math.imul(b + c, 0x5bd1e995) >>> 0; b = (b ^ (b >>> 13)) >>> 0; }
+    return a.toString(36) + b.toString(36);
   }
   function contentKey(log) { return JSON.stringify(exportLog(log)); }   /* 같은 내용이면 같은 글 */
   function sameContent(a, b) { return contentKey(a) === contentKey(b); }
@@ -706,7 +722,7 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
     SCHEMA: SCHEMA, LIMITS: LIMITS, newId: newId, today: today, addDays: addDays, ymd: ymd,
     cleanNum: cleanNum, cleanText: cleanText, cleanDate: cleanDate,
     blankRow: blankRow, blankExercise: blankExercise, blankLog: blankLog,
-    normalizeLog: normalizeLog, isEmpty: isEmpty, exportLog: exportLog, contentKey: contentKey, sameContent: sameContent,
+    normalizeLog: normalizeLog, isEmpty: isEmpty, exportLog: exportLog, contentKey: contentKey, fingerprint: fingerprint, sameContent: sameContent,
     toText: toText, encodePayload: encodePayload, decodePayload: decodePayload
   };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -1140,7 +1156,7 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
     return { log: log, warnings: warnings, found: found };
   }
 
-  /* 붙여넣은 것이 무엇이든 읽는다 → { kind:'log'|'backup'|'none', log?, logs?, settings?, warnings }
+  /* 붙여넣은 것이 무엇이든 읽는다 → { kind:'log'|'backup'|'none', log?, dated? (날짜가 적혀 있었는지), logs?, settings?, warnings }
      · JSON 일지 하나 ({date, exercises}) · 감싼 것 ({log, settings}) · 백업 ({app:'iron-log', logs:[…]}) · 링크 (…#log=…) · 글 */
   function parseAny(text, opts) {
     var s = String(text || '').trim();
@@ -1161,7 +1177,7 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
     }
     var r = parseText(s, opts);
     if (!r.found.exercises && !r.found.title && !r.found.place && !r.found.minutes) return { kind: 'none', warnings: r.warnings.concat(['운동을 찾지 못했어요']) };
-    return { kind: 'log', log: r.log, warnings: r.warnings };
+    return { kind: 'log', log: r.log, dated: r.found.date, warnings: r.warnings };
   }
   function fromObject(o) {
     if (Array.isArray(o)) o = { logs: o };
@@ -1173,7 +1189,7 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
     var src = o && o.log && typeof o.log === 'object' ? o.log : o;
     var log = src && Array.isArray(src.exercises) ? M.normalizeLog(src) : null;
     if (!log) return { kind: 'none', warnings: ['일지 모양이 아니에요'] };
-    return { kind: 'log', log: log, settings: o && o.settings && typeof o.settings === 'object' ? o.settings : null, view: o && typeof o.view === 'string' ? o.view : '', warnings: [] };
+    return { kind: 'log', log: log, dated: !!M.cleanDate(src.date), settings: o && o.settings && typeof o.settings === 'object' ? o.settings : null, view: o && typeof o.view === 'string' ? o.view : '', warnings: [] };
   }
 
   root.IronParse = { parseText: parseText, parseCanonical: parseCanonical, parseAny: parseAny, fromObject: fromObject };
@@ -1304,10 +1320,16 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
     return state.settings;
   }
 
+  /* 이름을 아직 안 적은 운동도 숫자가 있으면 백업에는 넣는다 */
+  function fullExercises(log) {
+    return log.exercises.map(function (ex) {
+      return { name: ex.name, rows: ex.rows.filter(function (r) { return r.kg || r.reps || r.sets; }).map(function (r) { var o = {}; if (r.kg) o.kg = r.kg; if (r.reps) o.reps = r.reps; if (r.sets) o.sets = r.sets; return o; }) };
+    }).filter(function (ex) { return ex.name || ex.rows.length; });
+  }
   /* 백업 — 다른 기기 · 브라우저로 옮기거나 보관용 (가져오기는 같은 내용의 일지를 건너뛴다) */
   function exportBackup() {
     return { app: 'iron-log', v: 1, exportedAt: new Date().toISOString(), settings: state.settings,
-      logs: listLogs().map(function (l) { var o = M.exportLog(l); o.id = l.id; o.createdAt = l.createdAt; o.updatedAt = l.updatedAt; return o; }) };
+      logs: listLogs().map(function (l) { var o = M.exportLog(l); o.exercises = fullExercises(l); o.id = l.id; o.createdAt = l.createdAt; o.updatedAt = l.updatedAt; return o; }) };
   }
   function importLogs(logs) {
     var added = 0, skipped = 0;
@@ -1328,6 +1350,8 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
   }
   /* 같은 내용의 일지가 이미 있으면 그 일지 (링크를 두 번 열어도 하나만 남게) */
   function findSame(log) { var key = M.contentKey(log), v = values(); for (var i = 0; i < v.length; i++) if (M.contentKey(v[i]) === key) return v[i]; return null; }
+  /* 링크 · 스킬 파일에서 온 일지 (고쳤더라도). key = 처음 내용의 표시 */
+  function findFrom(key) { var v = values(); for (var i = 0; i < v.length; i++) if (v[i].from && v[i].from.split('-')[0] === key) return v[i]; return null; }
   function findByDate(date) { var l = listLogs(); for (var i = 0; i < l.length; i++) if (l[i].date === date) return l[i]; return null; }
 
   /* 운동명 자동완성 — 많이 쓴 순 */
@@ -1361,7 +1385,7 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
     getSettings: function () { return state.settings; }, setSettings: setSettings,
     listLogs: listLogs, getLog: getLog, putLog: putLog, removeLog: removeLog,
     getCurrentId: function () { return state.currentId; }, setCurrentId: setCurrentId,
-    exportBackup: exportBackup, importLogs: importLogs, findSame: findSame, findByDate: findByDate,
+    exportBackup: exportBackup, importLogs: importLogs, findSame: findSame, findFrom: findFrom, findByDate: findByDate,
     exerciseNames: exerciseNames, placeNames: placeNames, lastRowsFor: lastRowsFor,
     onChange: function (fn) { listeners.push(fn); }
   };
@@ -1940,6 +1964,15 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
   function layer() { return doc.getElementById('layer'); }
   function focusables(el) { return Array.prototype.filter.call(el.querySelectorAll('button,input,textarea,select,a[href],[tabindex]:not([tabindex="-1"])'), function (n) { return !n.disabled && n.offsetParent !== null; }); }
 
+  /* 화면 자판이 창의 단추를 가리지 않게 — 아이폰은 자판이 올라와도 화면 배치를 줄이지 않으므로, 실제로 보이는 부분(visualViewport)에 맞춰 창을 올린다 */
+  var vv = root.visualViewport;
+  function fitKeyboard() {
+    var under = vv && openSheets.length && vv.scale < 1.02 ? Math.round(root.innerHeight - vv.height - vv.offsetTop) : 0, el = layer();
+    if (under > 60) { el.style.setProperty('--kb', under + 'px'); el.style.setProperty('--seen', Math.round(vv.height) + 'px'); }
+    else { el.style.removeProperty('--kb'); el.style.removeProperty('--seen'); }
+  }
+  if (vv) { vv.addEventListener('resize', fitKeyboard); vv.addEventListener('scroll', fitKeyboard); }
+
   var openSheets = [];
   /* 창 — { title, body:Node, foot:[{ label, kind:'pri'|'danger'|'', icon, onClick(api) }], onClose } → { close, el, body } */
   function openSheet(o) {
@@ -1960,7 +1993,7 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
       })));
     }
     function onKey(e) {
-      if (openSheets[openSheets.length - 1] !== api) return;
+      if (openSheets[openSheets.length - 1] !== api || e.isComposing || e.keyCode === 229) return;   /* 한글을 조합하는 중의 Esc는 조합을 끝내는 것 */
       if (e.key === 'Escape') { e.preventDefault(); close(); return; }
       if (e.key !== 'Tab') return;
       var f = focusables(sheet); if (!f.length) { e.preventDefault(); return; }
@@ -1981,7 +2014,7 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
     back.addEventListener('click', function () { close(); });
     doc.addEventListener('keydown', onKey, true);
     layer().appendChild(back); layer().appendChild(sheet);
-    openSheets.push(api);
+    openSheets.push(api); fitKeyboard();
     doc.documentElement.style.overflow = 'hidden';
     void sheet.offsetHeight;   /* 처음 자리를 그린 뒤 올라오게 */
     back.classList.add('on'); sheet.classList.add('on');
@@ -2014,7 +2047,9 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
       menu.appendChild(h('button', { type: 'button', role: 'menuitem', class: it.danger ? 'danger' : '', disabled: !!it.disabled, html: ic(it.icon) + esc(it.label),
         onclick: function () { close(); it.onClick(); } }));
     });
-    layer().appendChild(menu);
+    /* 투명한 막 — 메뉴를 닫으려고 바깥을 누른 것이 그 밑의 단추까지 누르지 않게 */
+    var veil = h('div', { class: 'menu-veil', onclick: function () { close(); } });
+    layer().appendChild(veil); layer().appendChild(menu);
     var r = anchor.getBoundingClientRect(), mw = menu.offsetWidth, mh = menu.offsetHeight, vw = root.innerWidth, vh = root.innerHeight;
     var left = Math.max(12, Math.min(r.right - mw, vw - mw - 12)), below = r.bottom + 6 + mh <= vh - 12;
     var top = below ? r.bottom + 6 : Math.max(12, r.top - 6 - mh);
@@ -2022,7 +2057,6 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
     menu.style.setProperty('--ox', Math.round(r.right - left - r.width / 2) + 'px'); menu.style.setProperty('--oy', below ? '0%' : '100%');
     void menu.offsetHeight; menu.classList.add('on');
     anchor.setAttribute('aria-expanded', 'true');
-    function onDown(e) { if (!menu.contains(e.target)) close(); }
     function onKey(e) {
       if (e.key === 'Escape') { e.preventDefault(); close(); try { anchor.focus(); } catch (err) { /* 그냥 둔다 */ } return; }
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -2031,7 +2065,8 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
     }
     function close() {
       if (menuClose !== close) return; menuClose = null;
-      doc.removeEventListener('pointerdown', onDown, true); doc.removeEventListener('keydown', onKey, true);
+      if (veil.parentNode) veil.parentNode.removeChild(veil);
+      doc.removeEventListener('keydown', onKey, true);
       root.removeEventListener('scroll', close, true); root.removeEventListener('resize', close);
       anchor.removeAttribute('aria-expanded'); menu.classList.remove('on');
       root.setTimeout(function () { if (menu.parentNode) menu.parentNode.removeChild(menu); }, 160);
@@ -2039,7 +2074,7 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
     menuClose = close;
     root.setTimeout(function () {
       if (menuClose !== close) return;
-      doc.addEventListener('pointerdown', onDown, true); doc.addEventListener('keydown', onKey, true);
+      doc.addEventListener('keydown', onKey, true);
       root.addEventListener('scroll', close, true); root.addEventListener('resize', close);
     }, 0);
     var first = focusables(menu)[0]; if (first) { try { first.focus({ preventScroll: true }); } catch (e) { /* 그냥 둔다 */ } }
@@ -2068,7 +2103,7 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
   var dirty = false, saveTimer = 0, previewRaf = 0, blobTimer = 0;
   var pendingSet = null, settingsTimer = 0;                 /* 화면에는 반영했지만 아직 저장하지 않은 설정 */
   var shot = { version: 0, stale: false, blob: null, blobVersion: -1 };   /* 캡처용 PNG — 그릴 때마다 version이 오르고, 잠깐 뒤 그 판의 PNG를 만들어 둔다 */
-  var seen = { at: 0, day: '' };                            /* 마지막으로 쓰던 때 (켜 둔 채 날이 바뀌었는지 보려고) */
+  var seen = { at: 0, today: false }, AWAY = 3 * 3600 * 1000;   /* 마지막으로 쓰던 때 · 열 때 '오늘' 일지였는지 (켜 둔 채 날이 바뀌었는지 보려고) */
 
   /* ── 저장 ── */
   function touch() {
@@ -2110,7 +2145,7 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
   function onExternal() {
     settings = mergedSettings();
     var theirs = S.getLog(log.id);
-    if (!dirty && theirs && theirs.updatedAt > log.updatedAt) { log = clone(theirs); renderAll(); }
+    if (!dirty && theirs && theirs.updatedAt > log.updatedAt) { var was = log.date; log = clone(theirs); if (log.date !== was) noteDay(); renderAll(); }
     applyAccent(); renderControls(); schedulePreview();
     if (tab === 'history') renderHistory();
   }
@@ -2120,40 +2155,43 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
     var today = M.today(), cur = S.getLog(S.getCurrentId()), mine = cur && cur.date === today ? cur : S.findByDate(today);
     return mine ? clone(mine) : M.blankLog(today);
   }
-  function markSeen() { seen.at = Date.now(); seen.day = M.today(); }
+  function markSeen() { seen.at = Date.now(); }
+  function noteDay() { seen.today = log.date === M.today(); }   /* 일지를 열 때 · 날짜를 고칠 때만 — 자정을 넘겨 계속 쓰는 동안에는 바뀌지 않는다 */
   function onLeave() { flushSave(); flushSettings(); markSeen(); }
   /* 돌아왔을 때 — 다른 탭의 것을 읽고, 켜 둔 채로 날이 바뀌었으면 처음 열 때처럼 오늘 일지로 (어제 일지에 오늘 운동을 적지 않게).
      자정 무렵 잠깐 다녀온 것이면 쓰던 일지를 그대로 둔다 */
   function onReturn() {
     if (!log) return;
     S.refresh();
-    var empty = M.isEmpty(log), long = Date.now() - seen.at > 3 * 3600 * 1000;
-    if (seen.day && seen.day !== M.today() && log.date === seen.day && (empty || long)) {
+    var empty = M.isEmpty(log), long = Date.now() - seen.at > AWAY;
+    if (seen.today && log.date !== M.today() && (empty || long)) {
       setLog(todayLog(), empty ? null : { tab: 'write' });
       if (!empty) U.toast('날이 바뀌어 오늘 일지를 열었어요 · 지난 일지는 기록에 있어요', 3800);
     }
-    markSeen();
+    markSeen(); renderHeader();   /* 머리글의 '오늘'도 다시 본다 */
   }
+  /* 창을 켜 둔 채 밤을 넘긴 컴퓨터 — 돌아왔다는 신호가 없으므로 오래 쉬었다가 처음 만질 때 본다 */
+  function onTouchAfterRest() { if (Date.now() - seen.at > AWAY) onReturn(); else markSeen(); }
 
   /* ── 지금 일지 바꾸기 ── */
   function setLog(next, opts) {
     flushSave();
-    log = next;
+    log = next; noteDay();
     S.setCurrentId(M.isEmpty(log) ? '' : log.id);
     renderAll();
     if (opts && opts.tab) setTab(opts.tab);
   }
   /* 밖에서 온 일지 (링크 · 붙여넣기 · 스킬) — 같은 내용이 이미 있으면 그 일지를 연다 (두 번 열어도 하나만) */
-  function adopt(incoming, opts) {
+  function adopt(incoming, opts, from) {
     var same = S.findSame(incoming);
-    if (same) { setLog(clone(same), opts); return false; }
-    incoming.id = M.newId(); incoming.createdAt = incoming.updatedAt = Date.now();
+    if (same) { same = clone(same); if (from && same.from !== from) { same.from = from; S.putLog(same, { keepTime: true }); } setLog(same, opts); return false; }
+    incoming.id = M.newId(); incoming.from = from || ''; incoming.createdAt = incoming.updatedAt = Date.now();
     S.putLog(incoming, { keepTime: true });
     setLog(incoming, opts);
     return true;
   }
   function newLog() {
-    if (log && M.isEmpty(log)) { log.date = M.today(); renderAll(); setTab('write'); focusFirstName(); U.toast('새 일지예요'); return; }
+    if (log && M.isEmpty(log)) { log.date = M.today(); noteDay(); renderAll(); setTab('write'); focusFirstName(); U.toast('새 일지예요'); return; }
     setLog(M.blankLog(), { tab: 'write' });
     focusFirstName();
     U.toast('새 일지를 시작했어요');
@@ -2225,9 +2263,10 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
       h('div', { class: 'ex-foot' }, [h('button', { type: 'button', class: 'link', 'data-act': 'row-add', text: '+ 무게 · 횟수가 다른 세트' }), lastEl(ex)])
     ]);
   }
-  /* 지난번 기록 — 숫자를 아직 안 적은 운동에만 보이고, 누르면 그대로 채운다 */
+  /* 지난번 기록 — 숫자를 아직 안 적은 운동에만 보이고, 누르면 그대로 채운다. 숫자만 적고 이름을 빠뜨렸으면 그렇다고 알린다 (이름이 없으면 카드에 안 나온다) */
   function lastEl(ex) {
     var empty = !ex.rows.some(function (r) { return r.kg || r.reps || r.sets; });
+    if (!empty && !ex.name) return h('span', { class: 'last need', text: '운동명을 적어 주세요' });
     var last = empty && ex.name ? S.lastRowsFor(ex.name, log.id) : null;
     if (!last) return null;
     var d = F.dateParts(last.date);
@@ -2487,7 +2526,7 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
   }
   /* 이미지로 보기 — 바로 복사가 안 되는 곳에서도 길게 눌러 복사 · 저장할 수 있게 (공유 · 파일 저장 단추도) */
   function openImageSheet(reason) {
-    if (cardEmpty()) return;
+    if (cardEmpty() || U.sheetCount()) return;
     var name = fileName(), url = '', blobRef = null;
     var img = h('img', { alt: '운동일지 카드', draggable: 'true' });
     var why = reason === 'manual' ? '' : reason === 'unsupported' ? '이 브라우저는 이미지를 바로 복사하지 못해요. ' : '여기서는 바로 복사가 막혀 있어요. ';
@@ -2642,13 +2681,15 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
     renderAll(); touch();
     return add.length;
   }
+  var drafts = {};   /* 넣지 않고 닫은 글 — 창 바깥을 잘못 눌러도 다시 열면 그대로 있다 */
   function openImportSheet(mode) {
-    var result = { kind: 'none', warnings: [] }, timer = 0, api;
+    var result = { kind: 'none', warnings: [] }, timer = 0, used = false, api;
     var ta = h('textarea', { spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', 'aria-label': '붙여넣을 내용',
       placeholder: '예)\n어제 · 1시간 15분\n가슴 · 삼두\n위치: 동네 헬스장\n벤치프레스 60kg 10회 5세트\n딥스 12회 3세트' });
     var found = h('div', { class: 'found', hidden: true, role: 'status' });
     var file = h('input', { type: 'file', accept: '.json,.txt,application/json,text/plain', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
     var pick = h('button', { type: 'button', class: 'link', text: '파일에서 불러오기', onclick: function () { file.click(); } });
+    var wipe = h('button', { type: 'button', class: 'link', hidden: true, text: '모두 지우기', onclick: function () { ta.value = ''; refresh(); ta.focus(); } });
     file.addEventListener('change', function () {
       var f = file.files && file.files[0]; if (!f) return;
       if (f.size > 5 * 1024 * 1024) { U.toast('파일이 너무 커요'); return; }
@@ -2660,11 +2701,14 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
     function btn(id) { return api.el.querySelector('#' + id); }
     function refresh() {
       result = P.parseAny(ta.value);
-      var bNew = btn('imp-new'), bAdd = btn('imp-add'), lines = [], head = '';
+      var bNew = btn('imp-new'), bAdd = btn('imp-add'), lines = [], head = '', blank = M.isEmpty(log), other = false;
       var list = null;
+      wipe.hidden = !ta.value;
       bNew.hidden = true; bAdd.disabled = true; bAdd.textContent = '넣기';
       if (result.kind === 'log') {
-        var l = result.log, d = F.dateParts(l.date), exs = F.visibleExercises(l), n = exs.length, bits = [];
+        if (!result.dated && blank) result.log.date = log.date;   /* 날짜를 먼저 골라 두었으면 그 날짜로 */
+        other = !blank && result.dated && result.log.date !== log.date;
+        var l = result.log, d = result.dated || blank ? F.dateParts(l.date) : null, exs = F.visibleExercises(l), n = exs.length, bits = [];
         if (n) list = h('ul', {}, exs.map(function (ex) { return h('li', {}, [h('b', { text: ex.name }), h('span', { text: ex.rows.map(F.rowText).join(' / ') || '숫자 없음' })]); }));   /* 어떻게 읽었는지 넣기 전에 보여 준다 */
         if (d) bits.push(d.md + ' (' + d.dow + ')');
         if (F.duration(l.minutes)) bits.push(F.duration(l.minutes));
@@ -2672,11 +2716,14 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
         if (l.place) bits.push(l.place);
         head = (n ? n + '종목을 찾았어요' : '운동은 못 찾았어요') + (bits.length ? ' · ' + bits.join(' · ') : '');
         bAdd.disabled = false;
-        if (!M.isEmpty(log)) { bNew.hidden = false; bAdd.textContent = '지금 일지에 추가'; }
+        if (!blank) { bNew.hidden = false; bAdd.textContent = '지금 일지에 추가'; }
+        if (other) lines.push('지금 열린 일지(' + F.dateParts(log.date).md + ')와 날짜가 달라요');
       } else if (result.kind === 'backup') {
         head = '백업에서 기록 ' + result.logs.length + '개를 찾았어요';
         bAdd.disabled = false; bAdd.textContent = '기록에 합치기';
       } else if (ta.value.trim()) head = '읽을 수 있는 내용이 없어요';
+      /* 다른 날의 일지면 '새 일지로'가 으뜸 단추 (오른쪽 · 색) — 두 날이 한 일지에 섞이지 않게 */
+      bNew.className = other ? 'pri' : ''; bAdd.className = other ? '' : 'pri'; bNew.parentNode.appendChild(other ? bNew : bAdd);
       (result.warnings || []).slice(0, 4).forEach(function (w) { lines.push(w); });
       found.hidden = !head; found.textContent = '';
       found.classList.toggle('bad', result.kind === 'none');
@@ -2687,6 +2734,8 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
       }
     }
     function apply(asNew) {
+      root.clearTimeout(timer); refresh();   /* 방금 친 글자까지 */
+      used = result.kind !== 'none';
       if (result.kind === 'backup') {
         var r = S.importLogs(result.logs);
         renderHistory(); api.close();
@@ -2695,6 +2744,7 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
       }
       if (result.kind !== 'log') return;
       api.close();
+      if (result.settings) changeSettings(result.settings);   /* 링크를 눌러 연 것과 같게 */
       if (asNew || M.isEmpty(log)) { var fresh = adopt(result.log, { tab: 'write' }); U.toast(fresh ? '일지에 넣었어요' : '같은 기록이 있어 그 일지를 열었어요'); }
       else { var n = appendExercises(result.log); setTab('write'); U.toast(n ? '운동 ' + n + '개를 추가했어요' : '추가할 운동이 없어요'); }
     }
@@ -2702,10 +2752,11 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
       title: mode === 'restore' ? '가져오기' : '빠른 입력',
       body: h('div', {}, [
         h('p', { class: 'sub', text: mode === 'restore' ? '백업 내용 · 링크 · 운동을 적은 글을 붙여넣으세요.' : '한 줄에 운동 하나씩 적거나 붙여넣으세요. 무게는 안 써도 돼요.' }),
-        ta, found, h('p', {}, [pick, file])]),
+        ta, found, h('p', { class: 'links' }, [pick, file, wipe])]),
       foot: [{ label: '새 일지로', id: 'imp-new', onClick: function () { apply(true); } }, { label: '넣기', kind: 'pri', id: 'imp-add', onClick: function () { apply(false); } }],
-      focus: 'textarea'
+      focus: 'textarea', onClose: function () { root.clearTimeout(timer); drafts[mode] = used ? '' : ta.value; }
     });
+    ta.value = drafts[mode] || '';
     ta.addEventListener('input', function () { root.clearTimeout(timer); timer = root.setTimeout(refresh, 120); });
     refresh();
   }
@@ -2722,12 +2773,26 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
   }
   function hashPayload() { var m = /[#&]log=([A-Za-z0-9_\-]+)/.exec(root.location.hash || ''); return m ? (M.decodePayload(m[1]) || false) : null; }   /* 없으면 null · 깨졌으면 false */
   function clearHash() { try { root.history.replaceState(null, '', root.location.pathname + root.location.search); } catch (e) { /* 그냥 둔다 */ } }
-  function takeIncoming(payload) {
+  /* 이 탭에서 벌써 읽은 것인가 (새로 고침 · 브라우저가 되살린 탭) — 탭을 닫으면 잊는다 */
+  function sameTab(key) { try { var ss = root.sessionStorage, was = ss.getItem('ironlog.embed'); ss.setItem('ironlog.embed', key); return was === key; } catch (e) { return false; } }
+  /* 링크 · 심어 둔 일지. 전에 넣은 것이면(고쳤더라도) 그 일지를 연다 — 원본을 또 넣어 고친 것과 나란히 두지 않게.
+     심어 둔 파일은 열 때마다 여기로 오므로, 그 안의 설정(색 · 불투명도)도 처음 한 번만 따른다. 링크는 누를 때마다 따른다 */
+  function takeIncoming(payload, embedded) {
     var r = P.fromObject(payload);
-    if (r.kind === 'backup') { var res = S.importLogs(r.logs); renderHistory(); U.toast('기록 ' + res.added + '개를 넣었어요'); return false; }
     if (r.kind !== 'log') return false;
-    if (r.settings) changeSettings(r.settings);
-    adopt(r.log, { tab: r.view === 'write' ? 'write' : 'preview' });
+    var key = M.fingerprint(M.contentKey(r.log)), from = key + '-' + M.fingerprint(JSON.stringify(r.settings || null)), mine = S.findFrom(key);
+    var opts = { tab: r.view === 'write' ? 'write' : 'preview' };
+    if (embedded && S.isPersistent() && sameTab(key)) {   /* 새로 고친 것 — 보던 일지 그대로 (다른 일지를 쓰던 중일 수도, 이 일지를 지웠을 수도 있다) */
+      var cur = S.getLog(S.getCurrentId());
+      if (cur && !(mine && mine.id === cur.id)) { setLog(clone(cur), { tab: 'write' }); return true; }
+      if (!mine) return false;
+    }
+    if (r.settings && !(embedded && mine && mine.from === from)) changeSettings(r.settings);
+    if (!mine) { adopt(r.log, opts, from); return true; }
+    mine = clone(mine);
+    if (mine.from !== from) { mine.from = from; S.putLog(mine, { keepTime: true }); }
+    if (!embedded && !M.sameContent(mine, r.log)) root.setTimeout(function () { U.toast('전에 넣은 일지예요 · 고친 내용 그대로 열었어요', 3200); }, 300);
+    setLog(mine, opts);
     return true;
   }
   function onHashChange() {
@@ -2750,8 +2815,8 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
     var fd = $('f-date');
     function onDate() {
       var v = M.cleanDate(fd.value);
-      if (!v) { if (!fd.value) fd.value = log.date; return; }   /* 비우면 되돌린다 (날짜는 꼭 있어야 하니까) */
-      if (v !== log.date) { log.date = v; touch(); }
+      if (!v) return;   /* 치는 도중 잠깐 없는 날짜(11월 31일)가 되면 빈 값이 온다 — 여기서 되돌리면 치던 것이 망가지므로 칸을 떠날 때 되돌린다 */
+      if (v !== log.date) { log.date = v; noteDay(); touch(); }
     }
     fd.addEventListener('input', onDate); fd.addEventListener('change', onDate); fd.addEventListener('blur', function () { if (!M.cleanDate(fd.value)) fd.value = log.date; });
     $('f-hours').addEventListener('input', function () { readDuration(false); });
@@ -2782,7 +2847,9 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
 
     root.addEventListener('pagehide', onLeave); root.addEventListener('blur', markSeen);
     doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'hidden') onLeave(); else { onReturn(); schedulePreview(); } });   /* 다른 앱에 다녀오면 캔버스가 비워져 있을 수 있다 */
-    root.addEventListener('pageshow', function (e) { onReturn(); if (e.persisted) schedulePreview(); }); root.addEventListener('focus', onReturn);
+    root.addEventListener('pageshow', function (e) { onReturn(); renderMeta(); renderControls(); if (e.persisted) schedulePreview(); });   /* 브라우저가 칸에 옛 값을 채워 넣었을 수 있다 */
+    root.addEventListener('focus', onReturn);
+    doc.addEventListener('pointerdown', onTouchAfterRest, true); doc.addEventListener('keydown', onTouchAfterRest, true);
     root.addEventListener('hashchange', onHashChange);
     if (root.matchMedia) { var mq = root.matchMedia('(min-width:980px)'), re = function () { setTabQuiet(); schedulePreview(); };   /* 배치가 바뀔 때도 (위와 같은 까닭) */
       if (mq.addEventListener) mq.addEventListener('change', re); else if (mq.addListener) mq.addListener(re); }
@@ -2805,14 +2872,14 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
     }
     if (!opened) {
       var embed = readEmbed();
-      if (embed) { opened = takeIncoming(embed); if (opened) firstTab = tab; }
+      if (embed) { opened = takeIncoming(embed, true); if (opened) firstTab = tab; }
     }
     if (!opened) {
       var p = hashPayload();
       if (p !== null) { clearHash(); if (p) { opened = takeIncoming(p); if (opened) firstTab = tab; } if (!opened) root.setTimeout(function () { U.toast('링크를 읽지 못했어요 (잘렸거나 깨졌어요)', 3200); }, 300); }
     }
     if (!opened) log = todayLog();
-    applyAccent(); renderAll(); setTab(firstTab); markSeen();
+    noteDay(); applyAccent(); renderAll(); setTab(firstTab); markSeen();
     $('persist-note').hidden = S.isPersistent();
     doc.documentElement.classList.add('ready');
   }
