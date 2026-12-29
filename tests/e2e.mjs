@@ -302,6 +302,23 @@ async function blockedClipboard({ step, open }) {
     assert.match(await b.page.textContent('.sheet-body'), /길게 눌러/);
     await b.page.waitForFunction(() => document.querySelector('.sheet .shot img').naturalWidth > 0);
   });
+  await step('공유 · 저장 — 공유가 없으면 파일로 저장한다', async () => {
+    const [file] = await Promise.all([b.page.waitForEvent('download'), b.page.locator('.sheet-foot button', { hasText: '공유 · 저장' }).click()]);
+    assert.equal(file.suggestedFilename(), 'iron-log-' + today() + '.png');
+    assert.match(await b.page.locator('#toast.on').textContent(), /저장을 시작했어요/);
+  });
+  await step('Claude 아티팩트 안에서는 뷰어의 저장 창을 쓴다 (거절하면 조용히)', async () => {
+    const c = await open();
+    await c.page.addInitScript(() => { window.saves = []; window.claude = { use: (n) => Promise.resolve(n !== 'downloads' ? null : { save: (r) => { window.saves.push([r.filename, r.data.type, r.data.size > 1000]); return window.refuse ? Promise.reject({ code: 'declined' }) : Promise.resolve({ status: 'saved' }); } }) }; });
+    await c.page.reload(); await c.page.waitForSelector('html.ready');
+    await c.page.fill('#f-title', '하체'); await c.page.click('.tabbar [data-tab=preview]'); await c.page.click('#btn-image'); await c.page.waitForFunction(() => document.querySelector('.sheet .shot img').naturalWidth > 0);
+    const save = c.page.locator('.sheet-foot button', { hasText: '공유 · 저장' });
+    assert.equal(await toastAfter(c.page, () => save.click()), '저장했어요');
+    assert.deepEqual(await c.page.evaluate(() => window.saves), [['iron-log-' + today() + '.png', 'image/png', true]]);
+    await c.page.evaluate(() => { window.refuse = true; const t = document.getElementById('toast'); t.classList.remove('on'); }); await save.click(); await c.page.waitForTimeout(200);
+    assert.equal(await c.page.locator('#toast.on').count(), 0);
+    await c.ctx.close();
+  });
   await step('막힌 곳에서 캡처를 거듭 눌러도 창은 하나만 뜬다', async () => {
     await b.page.keyboard.press('Escape'); await b.page.waitForFunction(() => !document.querySelector('.sheet'));
     await b.page.evaluate(() => { navigator.clipboard.write = () => new Promise((_, no) => setTimeout(() => no(new DOMException('no', 'NotAllowedError')), 200)); const c = document.getElementById('btn-capture'); c.click(); c.click(); });

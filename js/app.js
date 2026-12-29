@@ -436,6 +436,10 @@
     if (cardEmpty()) return;
     C.copyText(M.toText(log)).then(function () { U.toast('글로 복사했어요'); }, function () { openTextSheet('운동일지 (글)', M.toText(log), '아래 글을 길게 눌러 복사하세요.'); });
   }
+  function saveFile(blob, name, other) {
+    C.save(blob, name).then(function (how) { U.toast(how === 'saved' ? '저장했어요' : '저장을 시작했어요 · 안 되면 ' + other, 3400); },
+      function (e) { if (e.reason !== 'cancelled') U.toast('저장하지 못했어요 · ' + other, 3400); });
+  }
   /* 이미지로 보기 — 바로 복사가 안 되는 곳에서도 길게 눌러 복사 · 저장할 수 있게 (공유 · 파일 저장 단추도) */
   function openImageSheet(reason) {
     if (cardEmpty() || U.sheetCount()) return;
@@ -444,10 +448,10 @@
     var why = reason === 'manual' ? '' : reason === 'unsupported' ? '이 브라우저는 이미지를 바로 복사하지 못해요. ' : '여기서는 바로 복사가 막혀 있어요. ';
     var note = h('p', { text: why + '이미지를 길게 눌러(PC는 오른쪽 클릭) ‘복사’나 ‘저장’을 고르세요.' });
     var shareBtn = { label: '공유 · 저장', icon: 'share', kind: 'pri', onClick: function () {
-      var file = blobRef && C.toFile(blobRef, name);
-      if (file && C.canShareFile(file)) C.shareFile(file).catch(function (e) { if (e.reason !== 'cancelled') U.toast('공유를 열지 못했어요'); });
-      else if (blobRef && C.download(blobRef, name)) U.toast('저장을 시작했어요 · 안 되면 이미지를 길게 눌러 주세요', 3400);
-      else U.toast('저장하지 못했어요 · 이미지를 길게 눌러 주세요');
+      if (!blobRef) return;
+      var file = C.inViewer() ? null : C.toFile(blobRef, name), save = function () { saveFile(blobRef, name, '이미지를 길게 눌러 주세요'); };
+      if (file && C.canShareFile(file)) C.shareFile(file).catch(function (e) { if (e.reason !== 'cancelled') save(); });
+      else save();
     } };
     var again = { label: '다시 복사', icon: 'copy', onClick: function () {
       if (!blobRef) return;
@@ -462,8 +466,7 @@
     ta.value = text;
     var foot = [{ label: '복사', icon: 'copy', kind: 'pri', onClick: function () { ta.focus(); ta.select(); C.copyText(text).then(function () { U.toast('복사했어요'); }, function () { U.toast('길게 눌러 복사해 주세요'); }); } }];
     if (file) foot.unshift({ label: '파일로 저장', icon: 'down', onClick: function () {
-      var ok = false; try { ok = C.download(new root.Blob([text], { type: 'application/json' }), file); } catch (e) { ok = false; }
-      U.toast(ok ? '저장을 시작했어요 · 안 되면 복사해 두세요' : '저장하지 못했어요 · 복사해 두세요', 3200);
+      saveFile(new root.Blob([text], { type: 'application/json' }), file, '복사해 두세요');
     } });
     U.openSheet({ title: title, body: h('div', {}, [note ? h('p', { class: 'sub', text: note }) : null, ta]), foot: foot });
   }

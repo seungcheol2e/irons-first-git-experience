@@ -70,5 +70,15 @@
     } catch (e) { return false; }
   }
 
-  root.IronClip = { canCopyImage: canCopyImage, copyImage: copyImage, copyText: copyText, toFile: toFile, canShareFile: canShareFile, shareFile: shareFile, download: download };
+  /* Claude 아티팩트 안에서는 <a download>와 공유가 막혀 있고, 대신 뷰어가 저장을 맡는다 (아이폰 Claude 앱에서는 공유 시트가 뜬다). 다른 곳에는 없다 */
+  var viewer = null;
+  try { if (root.claude && typeof root.claude.use === 'function') root.claude.use('downloads').then(function (d) { viewer = d || null; }, function () { /* 없으면 없는 대로 */ }); } catch (e) { /* 없어도 된다 */ }
+  /* 파일로 저장 → 'saved' (저장됨) · 'started' (시작만 확인됨). 사용자가 거절하면 reason = 'cancelled' */
+  function save(blob, filename) {
+    if (viewer) return viewer.save({ filename: filename, data: blob }).then(function () { return 'saved'; }, function (e) { throw fail(e && e.code === 'declined' ? 'cancelled' : 'failed', e); });
+    return download(blob, filename) ? Promise.resolve('started') : Promise.reject(fail('failed'));
+  }
+
+  root.IronClip = { inViewer: function () { return !!viewer; }, save: save,
+     canCopyImage: canCopyImage, copyImage: copyImage, copyText: copyText, toFile: toFile, canShareFile: canShareFile, shareFile: shareFile };
 })(typeof window !== 'undefined' ? window : globalThis);
