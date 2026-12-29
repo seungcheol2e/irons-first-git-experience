@@ -63,7 +63,7 @@ function randomLog(r) {
       if (x < 0.95) return String(Math.floor(r() * 200) + 1) + ',5';
       return null;
     }
-    const max = kind === 'reps' ? 9999 : 999;
+    const max = kind === 'reps' ? 9999 : kind === 'minutes' ? 1440 : 999;
     if (x < 0.1) return undefined;
     if (x < 0.7) return Math.floor(r() * 30) + 1;
     if (x < 0.8) return Math.floor(r() * 29) + 1 + (r() < 0.5 ? 0.5 : 0.4);
@@ -81,7 +81,7 @@ function randomLog(r) {
   const n = Math.floor(r() * 9);
   for (let i = 0; i < n; i++) {
     const rows = [], rn = r() < 0.75 ? 1 : Math.floor(r() * 4);
-    for (let j = 0; j < rn; j++) { const row = {}; for (const k of ['kg', 'reps', 'sets']) { const v = num(k); if (v !== undefined) row[k] = v; } rows.push(row); }
+    for (let j = 0; j < rn; j++) { const row = {}; for (const k of ['kg', r() < 0.3 ? 'minutes' : 'reps', 'sets']) { const v = num(k); if (v !== undefined) row[k] = v; } rows.push(row); }
     log.exercises.push({ name: pick(NAMES), rows });
   }
   return log;
@@ -149,6 +149,8 @@ test('명령줄 — 파일을 쓰고, 잘못된 입력은 어느 항목이 틀�
       ['{"exercises":[{"name":"","reps":3}]}', /exercises\[1\].*name/],
       ['{"exercises":[{"name":"풀업","rows":[{"reps":-3}]}]}', /rows\[1\].*reps/],
       ['{"exercises":[{"name":"풀업","rows":[{"kg":10,"lb":20}]}]}', /kg과 lb/],
+      ['{"exercises":[{"name":"줄넘기","rows":[{"reps":1000,"minutes":20}]}]}', /rows\[1\].*reps.*minutes.*name/],
+      ['{"exercises":[{"name":"자전거","minutes":-30}]}', /rows\[1\].*minutes/],
       ['{"exercises":[]}', /적을 내용이 없어요/],
       ['[1,2]', /JSON 객체/],
       ['{oops', /JSON을 읽지 못했어요/]
@@ -160,6 +162,18 @@ test('명령줄 — 파일을 쓰고, 잘못된 입력은 어느 항목이 틀�
       assert.equal(r.stdout, '');
     }
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('명령줄 — 유산소는 분으로 · 초가 섞이면 분으로 맞추고 알린다', () => {
+  const run = (exercises) => { const r = cli(['--no-html', '--today', '2026-12-29', '--format', 'json'], JSON.stringify({ exercises })); assert.equal(r.status, 0, r.stderr); return JSON.parse(r.stdout); };
+  let r = run([{ name: '실내 자전거', minutes: 30 }, { name: '플랭크', rows: { minutes: '1', sets: 3 } }]);
+  assert.equal(r.text, 'WORKOUT LOG\n2026.12.29 (화)\n\n1. 실내 자전거 — 30분\n2. 플랭크 — 1분 × 3세트\n\n2종목 · 3세트');
+  assert.deepEqual(r.log.exercises, [{ name: '실내 자전거', rows: [{ minutes: 30 }] }, { name: '플랭크', rows: [{ minutes: 1, sets: 3 }] }]);
+  assert.equal(r.log.minutes, undefined, '한 운동의 시간을 전체 운동 시간으로 옮겨 적지 않는다');
+  assert.deepEqual(r.warnings, []);
+  r = run([{ name: '플랭크', minutes: 1.5, sets: 3 }, { name: '걷기', minutes: 2000 }, { name: '등산', minutes: ' 2000 ' }, { name: '수영', minutes: '45' }]);
+  assert.deepEqual(r.log.exercises.map((e) => e.rows[0].minutes), [2, 1440, 1440, 45]);
+  assert.equal(r.warnings.length, 3); assert.match(r.warnings[0], /분 단위로만.*2분/); for (const w of r.warnings.slice(1)) assert.match(w, /1,440까지만/);
 });
 
 test('같은 날 일지를 여러 번 만들어도 앞의 파일을 덮어쓰지 않는다', async () => {

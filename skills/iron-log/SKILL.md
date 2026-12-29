@@ -1,9 +1,9 @@
 ---
 name: iron-log
-description: "Turns a weight-training session into the user's fixed IRON LOG workout journal: date, duration, place, then each exercise with weight (left out when none was used), reps and sets. Returns the canonical log text, a link that opens the IRON LOG web app pre-filled (its capture button copies the card image for Instagram), and a self-contained HTML copy of the app with the log inside. Use whenever the user reports what they lifted or asks for a workout log, in Korean or English, even if this skill is not named and the message is only a list of exercises. Triggers include: 운동일지, 운동 기록, 웨이트 트레이닝 일지, 오늘 운동, 오운완, 헬스 기록, 인스타 운동 카드, '벤치프레스 60kg 10회 5세트, 풀업 10회 3세트', workout log, gym log, lifting log, 'bench press 60kg 10 reps 5 sets'. The layout is fixed, so always run the bundled script instead of formatting by hand. Do not use for training-program design, exercise form advice, or diet and nutrition questions."
+description: "Turns a workout into the user's fixed IRON LOG journal: date, duration, place, then each exercise with weight (left out when none was used), reps (minutes for cardio) and sets. Returns the canonical log text, a link that opens the IRON LOG web app pre-filled (its capture button copies the card image for Instagram), and a self-contained HTML copy of the app with the log inside. Use whenever the user reports lifting or cardio or asks for a workout log, in Korean or English, even if this skill is not named and the message is only a list of exercises. Triggers include: 운동일지, 운동 기록, 웨이트 트레이닝 일지, 오늘 운동, 오운완, 헬스 기록, 인스타 운동 카드, '벤치프레스 60kg 10회 5세트, 자전거 30분', workout log, gym log, lifting log, 'bench press 60kg 10 reps 5 sets'. The layout is fixed, so always run the bundled script instead of formatting by hand. Do not use for training-program design, exercise form advice, or diet and nutrition questions."
 compatibility: "Requires Python 3.8+ (standard library only) and a place to write files. Runs offline: no network access or package installation. Works in claude.ai with code execution and file creation turned on, in Claude Code, and in the Claude API code execution container."
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # IRON LOG — 운동일지
@@ -40,7 +40,8 @@ If the script exits with `입력 오류`, the message names the field to fix. Fi
   "exercises": [
     {"name": "벤치프레스", "rows": [{"kg": 60, "reps": 10, "sets": 5}]},
     {"name": "스쿼트", "rows": [{"kg": 100, "reps": 5, "sets": 2}, {"kg": 120, "reps": 3, "sets": 3}]},
-    {"name": "딥스", "rows": [{"reps": 12, "sets": 3}]}
+    {"name": "딥스", "rows": [{"reps": 12, "sets": 3}]},
+    {"name": "실내 자전거", "rows": [{"minutes": 30}]}
   ]
 }
 ```
@@ -48,13 +49,14 @@ If the script exits with `입력 오류`, the message names the field to fix. Fi
 | Field | Rule |
 | --- | --- |
 | `date` | `"YYYY-MM-DD"`, or `"오늘"` / `"어제"` / `"그제"` (the script resolves these in Korea time). Leave it out when the user gave no date: it means today. For "지난 금요일" or "12월 20일", work out the full date yourself. |
-| `minutes` | Workout duration in minutes ("1시간 15분" is 75). Leave it out if the user did not say. |
+| `minutes` (top level) | Duration of the whole workout in minutes ("1시간 15분" is 75). Leave it out if the user did not say. The time of one exercise is not the workout duration: it goes in that exercise's row. |
 | `title` | Optional short label, only if the user named the session or body parts ("가슴 삼두 했어" gives "가슴 · 삼두"). Never invent one. |
 | `place` | Optional, where the user trained ("스포애니 강남점에서 했어"). Only when the user says it in this message or asks to reuse an earlier one. Never infer it: the card is meant for posting, and a place is personal. |
 | `name` | The exercise as the user called it, in the user's language. Keep the same spelling the user used before in this conversation. |
 | `kg` | Weight per rep in kilograms. **Leave it out when the user gave no weight** (bodyweight work): the journal then shows only reps and sets. Weight added to a bodyweight move ("풀업 +10kg") is the added weight, 10. For pounds use `"lb"` instead and the script converts. |
 | `reps`, `sets` | Whole numbers. Leave out whichever the user did not give: with no set count ("버피 100개") there is no `sets`, not 1. Never guess a number. |
-| `rows` | One row per distinct weight and reps combination. Sets done at different weights become several rows of the same exercise. |
+| `minutes` (in a row) | Time of that exercise in whole minutes, **instead of `reps`**, for cardio and holds: "실내 자전거 30분" is `{"minutes": 30}`, "플랭크 1분 3세트" is `{"minutes": 1, "sets": 3}`, "러닝 1시간 10분" is `{"minutes": 70}`. A row never has both. |
+| `rows` | One row per distinct combination of weight and reps (or minutes). Sets done at different weights become several rows of the same exercise. |
 
 Reading the numbers:
 
@@ -71,8 +73,16 @@ Reading the numbers:
 - A list shares what is written once: "60/70/80kg 10회" is three rows of 10 reps, and "80kg 10/8/6회" is three
   rows at 80kg (no `sets` in either, since none was given). When a set count equals the number of rows
   ("80kg 10/8/6회 3세트"), each row is 1 set.
-- Holds and cardio have no reps: put the time or distance in the name ("플랭크 1분" with `sets` 3,
-  "러닝 5km" with no rows).
+- Cardio is measured in minutes. Distance, speed, incline, level and calories stay in the name:
+  "러닝 5km 30분" is "러닝 5km" with `minutes` 30, and "러닝머신 속도 6으로 20분" is "러닝머신 속도 6" with
+  `minutes` 20. With no time given ("러닝 5km") the exercise has no rows. A bare number on a cardio exercise
+  is minutes ("자전거 30").
+- "오늘 자전거 40분 탔어" is one exercise with `minutes` 40 and no top-level `minutes`. "하체 75분" and
+  "1시간 운동했어" are the whole workout, so they go in the top-level `minutes`.
+- Seconds are not stored. A time that is not whole minutes stays in the name: "플랭크 90초 3세트" is
+  "플랭크 90초" with `sets` 3.
+- When both reps and time are given, keep one in the row and put the other in the name: "줄넘기 1000회 20분"
+  is "줄넘기 1000회" with `minutes` 20.
 - Something the user did not say is simply absent. Do not ask follow-up questions unless no exercise can be
   identified at all.
 
@@ -89,8 +99,9 @@ WORKOUT LOG
 
 1. 벤치프레스 — 60kg × 10회 × 5세트
 2. 딥스 — 12회 × 3세트
+3. 실내 자전거 — 30분
 
-2종목 · 8세트 · 볼륨 3,000kg
+3종목 · 8세트 · 볼륨 3,000kg
 ```
 
 [IRON LOG에서 열기](https://…#log=…) → **캡처해서 복사** → 인스타그램 스토리에 붙여넣기

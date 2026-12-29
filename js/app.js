@@ -9,7 +9,8 @@
     '스쿼트', '프론트 스쿼트', '레그프레스', '레그 익스텐션', '레그 컬', '런지', '불가리안 스플릿 스쿼트', '힙 쓰러스트', '카프 레이즈',
     '데드리프트', '루마니안 데드리프트', '바벨 로우', '덤벨 로우', '시티드 로우', '랫풀다운', '풀업', '친업', '페이스 풀',
     '오버헤드 프레스', '덤벨 숄더프레스', '사이드 레터럴 레이즈', '리어 델트 플라이', '바벨 컬', '덤벨 컬', '해머 컬', '트라이셉스 푸시다운', '라잉 트라이셉스 익스텐션',
-    '행잉 레그레이즈', '크런치', '플랭크', '케이블 크런치'];
+    '행잉 레그레이즈', '크런치', '플랭크', '케이블 크런치',
+    '실내 자전거', '러닝머신', '천국의 계단', '일립티컬', '로잉머신', '줄넘기', '러닝', '걷기', '수영', '유산소', '스트레칭'];
 
   var log = null, settings = null, tab = 'write';
   var dirty = false, saveTimer = 0, previewRaf = 0, blobTimer = 0;
@@ -123,7 +124,7 @@
       b.classList.toggle('on', on);
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
-    if (tab === 'history') renderHistory();
+    if (tab === 'history') { flushSave(); renderHistory(); }   /* 적자마자 와도 방금 적은 것이 보이게 */
     if (previewShown() && (shot.stale || tab === 'preview')) drawPreview();   /* 사파리(WebKit)는 숨겼다가 다시 보인 캔버스를 비워 보일 때가 있다 → 미리보기를 열 때는 늘 다시 그린다 */
     root.scrollTo(0, 0);
   }
@@ -152,38 +153,58 @@
   }
 
   /* ── 작성: 운동 목록 ── */
-  function numField(field, value, unit, label) {
-    var input = h('input', { type: 'text', inputmode: field === 'kg' ? 'decimal' : 'numeric', 'data-f': field, placeholder: label, 'aria-label': label + ' (' + unit + ')', autocomplete: 'off', maxlength: field === 'kg' ? '7' : '4', enterkeyhint: 'next' });
-    input.value = value ? String(value) : '';
+  var FIELDS = { kg: ['무게', 'kg'], reps: ['횟수', '회'], minutes: ['시간(분)', '분'], sets: ['세트', '세트'] };
+  function numField(field, r) {
+    var label = FIELDS[field][0], unit = FIELDS[field][1];
+    var input = h('input', { type: 'text', inputmode: field === 'kg' ? 'decimal' : 'numeric', 'data-f': field, placeholder: label, 'aria-label': field === 'minutes' ? label : label + ' (' + unit + ')', autocomplete: 'off', maxlength: field === 'kg' ? '7' : '4', enterkeyhint: 'next' });
+    input.value = r[field] ? String(r[field]) : '';
     return h('label', { class: 'num' }, [input, h('span', { text: unit })]);
   }
-  function rowEl(ex, r) {
-    return h('div', { class: 'row' + (ex.rows.length === 1 ? ' solo' : ''), 'data-row': r.id }, [
-      numField('kg', r.kg, 'kg', '무게'), h('span', { class: 'x', 'aria-hidden': 'true', text: '×' }),
-      numField('reps', r.reps, '회', '횟수'), h('span', { class: 'x', 'aria-hidden': 'true', text: '×' }),
-      numField('sets', r.sets, '세트', '세트'),
-      h('button', { type: 'button', class: 'ibtn', 'data-act': 'row-del', 'aria-label': '이 줄 지우기', html: U.ic('minus') })
-    ]);
+  /* 횟수 대신 분으로 적는 운동인가 — 손으로 고른 것 → 이미 적은 줄 → 지난번에 적은 방식 → 이름(유산소) 차례로 본다 */
+  function timed(ex) {
+    if (ex.by) return ex.by === 'minutes';
+    var last = ex.name ? S.lastRowsFor(ex.name, log.id) : null, said = ex.rows.concat(last ? last.rows : []).filter(function (r) { return r.reps || r.minutes; })[0];
+    return said ? !!said.minutes : M.byTime(ex.name);
   }
+  /* 줄마다 보일 칸 — 'r' 무게 × 횟수 × 세트 · 'm' 무게 × 분 × 세트 · 't' 분 × 세트 (유산소에는 무게 칸이 없다 — 무게가 적혀 있으면 보인다) */
+  function rowKinds(ex) {
+    var t = timed(ex), noKg = M.byTime(ex.name) && !ex.rows.some(function (r) { return r.kg; });
+    return ex.rows.map(function (r) { return r.reps || !(r.minutes || t) ? 'r' : noKg ? 't' : 'm'; }).join('');
+  }
+  function rowEl(ex, r, kind) {
+    var parts = [];
+    (kind === 't' ? ['minutes', 'sets'] : ['kg', kind === 'm' ? 'minutes' : 'reps', 'sets']).forEach(function (f, i) {
+      if (i) parts.push(h('span', { class: 'x', 'aria-hidden': 'true', text: '×' }));
+      parts.push(numField(f, r));
+    });
+    parts.push(h('button', { type: 'button', class: 'ibtn', 'data-act': 'row-del', 'aria-label': '이 줄 지우기', html: U.ic('minus') }));
+    return h('div', { class: 'row' + (kind === 't' ? ' time' : '') + (ex.rows.length === 1 ? ' solo' : ''), 'data-row': r.id }, parts);
+  }
+  function rowsEl(ex, kinds) { return h('div', { class: 'rows' }, ex.rows.map(function (r, i) { return rowEl(ex, r, kinds.charAt(i)); })); }
+  function addLabel(kinds) { return kinds.indexOf('r') >= 0 ? '+ 무게 · 횟수가 다른 세트' : kinds.indexOf('m') >= 0 ? '+ 무게 · 시간이 다른 세트' : '+ 시간이 다른 세트'; }
   function exEl(ex, i) {
-    var name = h('input', { type: 'text', class: 'ex-name', 'data-f': 'name', placeholder: '운동명', maxlength: String(M.LIMITS.name), autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'next', 'aria-label': (i + 1) + '번째 운동명' });
+    var kinds = rowKinds(ex), name = h('input', { type: 'text', class: 'ex-name', 'data-f': 'name', placeholder: '운동명', maxlength: String(M.LIMITS.name), autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'next', 'aria-label': (i + 1) + '번째 운동명' });
     name.value = ex.name;
-    return h('div', { class: 'card ex', 'data-ex': ex.id }, [
+    return h('div', { class: 'card ex', 'data-ex': ex.id, 'data-kinds': kinds }, [
       h('div', { class: 'ex-top' }, [h('span', { class: 'ex-no', 'aria-hidden': 'true', text: (i < 9 ? '0' : '') + (i + 1) }), name,
         h('button', { type: 'button', class: 'ibtn', 'data-act': 'ex-menu', 'aria-label': '운동 메뉴', 'aria-haspopup': 'menu', html: U.ic('more') })]),
-      h('div', { class: 'rows' }, ex.rows.map(function (r) { return rowEl(ex, r); })),
-      h('div', { class: 'ex-foot' }, [h('button', { type: 'button', class: 'link', 'data-act': 'row-add', text: '+ 무게 · 횟수가 다른 세트' }), lastEl(ex)])
+      rowsEl(ex, kinds),
+      h('div', { class: 'ex-foot' }, [h('button', { type: 'button', class: 'link', 'data-act': 'row-add', text: addLabel(kinds) }), sideEl(ex, kinds)])
     ]);
   }
-  /* 지난번 기록 — 숫자를 아직 안 적은 운동에만 보이고, 누르면 그대로 채운다. 숫자만 적고 이름을 빠뜨렸으면 그렇다고 알린다 (이름이 없으면 카드에 안 나온다) */
-  function lastEl(ex) {
-    var empty = !ex.rows.some(function (r) { return r.kg || r.reps || r.sets; });
+  /* 카드 오른쪽 아래 — 숫자를 아직 안 적었으면 지난번 기록(누르면 그대로 채운다), 처음 하는 운동이면 '분으로 적기'.
+     숫자만 적고 이름을 빠뜨렸으면 그렇다고 알린다 (이름이 없으면 카드에 안 나온다) */
+  function sideEl(ex, kinds) {
+    var empty = !ex.rows.some(M.rowHasValue), byReps = kinds.indexOf('r') >= 0;
     if (!empty && !ex.name) return h('span', { class: 'last need', text: '운동명을 적어 주세요' });
     var last = empty && ex.name ? S.lastRowsFor(ex.name, log.id) : null;
-    if (!last) return null;
-    var d = F.dateParts(last.date);
-    return h('button', { type: 'button', class: 'link last', 'data-act': 'fill-last', title: '지난번 기록으로 채우기', text: '지난번 ' + (d ? d.mdDot + ' · ' : '') + last.rows.map(F.rowText).join(' / ') });
+    if (last) {
+      var d = F.dateParts(last.date);
+      return h('button', { type: 'button', class: 'link last', 'data-act': 'fill-last', title: '지난번 기록으로 채우기', text: '지난번 ' + (d ? d.mdDot + ' · ' : '') + last.rows.map(F.rowText).join(' / ') });
+    }
+    return empty || (byReps && M.byTime(ex.name)) ? h('button', { type: 'button', class: 'link unit', 'data-act': 'unit', text: unitLabel(byReps) }) : null;
   }
+  function unitLabel(byReps) { return byReps ? '분으로 적기' : '횟수로 적기'; }
   function renderExercises() {
     var list = $('ex-list');
     closeSug();
@@ -249,8 +270,8 @@
     input.dispatchEvent(new root.Event('input', { bubbles: true }));
     closeSug();
     if (input.id === 'f-place') { input.blur(); return; }
-    var card = input.closest('[data-ex]'), kg = card && card.querySelector('[data-f=kg]');
-    if (kg) kg.focus();
+    var card = input.closest('[data-ex]'), first = card && card.querySelector('.row input');   /* 무게 칸 · 유산소면 시간 칸 */
+    if (first) first.focus();
   }
   function onSugKey(e) {   /* 자판으로: 칸에서 ↓ → 칩으로 · ← → 로 고르고 Enter · Esc로 돌아가기 */
     var all = Array.prototype.slice.call(sug.box.querySelectorAll('button')), k = all.indexOf(doc.activeElement), next = null;
@@ -283,9 +304,14 @@
   function exOf(el) { var c = el.closest('[data-ex]'); return c ? findEx(c.getAttribute('data-ex')) : -1; }
   function rowOf(ex, el) { var r = el.closest('[data-row]'), id = r && r.getAttribute('data-row'); for (var i = 0; i < ex.rows.length; i++) if (ex.rows[i].id === id) return i; return -1; }
   function focusIn(exId, selector) { var card = doc.querySelector('[data-ex="' + exId + '"]'), el = card && card.querySelector(selector); if (el) el.focus(); }
-  function refreshFoot(ex) {   /* '지난번' 단추만 다시 (쓰는 중인 칸은 건드리지 않게) */
+  /* 쓰는 동안 — 달라진 것만 다시 그린다 (쓰는 중인 칸 · 막 누르려는 단추는 건드리지 않게). 이름을 고쳐 재는 방식이 바뀌면 숫자 칸도 바꾼다 */
+  function refreshEx(ex, renamed) {
     var card = doc.querySelector('[data-ex="' + ex.id + '"]'); if (!card) return;
-    var foot = card.querySelector('.ex-foot'), old = foot.querySelector('.last'), next = lastEl(ex);
+    var kinds = renamed ? rowKinds(ex) : card.getAttribute('data-kinds');
+    if (kinds !== card.getAttribute('data-kinds')) { card.setAttribute('data-kinds', kinds); card.replaceChild(rowsEl(ex, kinds), card.querySelector('.rows')); }
+    var foot = card.querySelector('.ex-foot'), add = foot.firstChild, old = add.nextSibling, next = sideEl(ex, kinds);
+    if (add.textContent !== addLabel(kinds)) add.textContent = addLabel(kinds);
+    if (old && next && old.className === next.className && old.textContent === next.textContent) return;
     if (old) foot.removeChild(old);
     if (next) foot.appendChild(next);
   }
@@ -294,14 +320,15 @@
     var el = e.target, f = el.getAttribute('data-f'), i = exOf(el);
     if (!f || i < 0) return;
     var ex = log.exercises[i];
-    if (f === 'name') { ex.name = M.cleanText(el.value, M.LIMITS.name); renderCount(); refreshFoot(ex); touch(); return; }
+    if (f === 'name') { ex.name = M.cleanText(el.value, M.LIMITS.name); renderCount(); refreshEx(ex, true); touch(); return; }
     var j = rowOf(ex, el); if (j < 0) return;
     var v = el.value;
-    if (f === 'kg') { v = v.replace(/,/g, '.').replace(/[^\d.]/g, ''); var dot = v.indexOf('.'); if (dot >= 0) v = v.slice(0, dot + 1) + v.slice(dot + 1).replace(/\./g, '').slice(0, 2); }
+    if (f === 'kg' || f === 'minutes') { v = v.replace(/,/g, '.').replace(/[^\d.]/g, ''); var dot = v.indexOf('.'); if (dot >= 0) v = v.slice(0, dot + 1) + v.slice(dot + 1).replace(/\./g, '').slice(0, 2); }
     else v = v.replace(/\D+/g, '');
     if (v !== el.value) el.value = v;
-    ex.rows[j][f] = f === 'kg' ? M.cleanNum(v, M.LIMITS.kg, 0.01) : M.cleanNum(v, M.LIMITS[f], 1);
-    refreshFoot(ex); touch();
+    ex.rows[j][f] = M.cleanNum(v, M.LIMITS[f], f === 'kg' ? 0.01 : 1);   /* 분에 2.5를 치면 칸을 떠날 때 3으로 보인다 */
+    if (f === 'minutes') ex.by = 'minutes';                              /* 지웠다 다시 쳐도 분 칸이 그대로 있게 */
+    refreshEx(ex); touch();
   }
   /* 칸을 떠나면 실제로 적힌 값으로 맞춰 보인다 (007 → 7 · 한도를 넘은 수 → 한도) */
   function onExChange(e) {
@@ -317,22 +344,26 @@
     var ex = log.exercises[i];
     if (act === 'row-add') {
       if (ex.rows.length >= M.LIMITS.rows) { U.toast('한 운동에 ' + M.LIMITS.rows + '줄까지 적을 수 있어요'); return; }
-      var prev = ex.rows[ex.rows.length - 1], row = M.blankRow();
-      row.kg = prev.kg; row.reps = prev.reps;   /* 앞줄의 무게 · 횟수를 이어받아 고치기 쉽게 (세트는 비워 둠) */
+      var row = M.copyRow(ex.rows[ex.rows.length - 1]);
+      row.sets = null;   /* 앞줄의 무게 · 횟수(분)를 이어받아 고치기 쉽게 (세트는 비워 둠) */
       ex.rows.push(row); renderExercises(); touch();
-      focusIn(ex.id, '[data-row="' + row.id + '"] [data-f=kg]');
+      focusIn(ex.id, '[data-row="' + row.id + '"] input');
     } else if (act === 'row-del') {
       var j = rowOf(ex, btn); if (j < 0 || ex.rows.length <= 1) return;
       ex.rows.splice(j, 1); renderExercises(); touch();
     } else if (act === 'fill-last') {
       var last = S.lastRowsFor(ex.name, log.id); if (!last) return;
-      ex.rows = last.rows.map(function (r) { var n = M.blankRow(); n.kg = r.kg; n.reps = r.reps; n.sets = r.sets; return n; });
+      ex.rows = last.rows.map(M.copyRow); ex.by = '';
       renderExercises(); touch(); U.toast('지난번 기록으로 채웠어요');
+    } else if (act === 'unit') {
+      switchUnit(ex.id);
     } else if (act === 'ex-menu') {
+      var byReps = rowKinds(ex).indexOf('r') >= 0;
       U.openMenu(btn, [
         { label: '위로', icon: 'arrowUp', disabled: i === 0, onClick: function () { moveEx(ex.id, -1); } },
         { label: '아래로', icon: 'arrowDown', disabled: i === log.exercises.length - 1, onClick: function () { moveEx(ex.id, 1); } },
         { label: '복제', icon: 'copy', disabled: log.exercises.length >= M.LIMITS.exercises, onClick: function () { dupEx(ex.id); } },
+        { label: unitLabel(byReps), icon: byReps ? 'clock' : 'again', onClick: function () { switchUnit(ex.id); } },
         'sep',
         { label: '삭제', icon: 'trash', danger: true, onClick: function () { delEx(ex.id); } }
       ]);
@@ -358,8 +389,17 @@
   function dupEx(id) {
     var i = findEx(id); if (i < 0) return;
     var src = log.exercises[i], copy = M.blankExercise();
-    copy.name = src.name; copy.rows = src.rows.map(function (r) { var n = M.blankRow(); n.kg = r.kg; n.reps = r.reps; n.sets = r.sets; return n; });
+    copy.name = src.name; copy.by = src.by; copy.rows = src.rows.map(M.copyRow);
     log.exercises.splice(i + 1, 0, copy); renderExercises(); touch(); focusIn(copy.id, '.ex-name');
+  }
+  /* 횟수 ↔ 분 — 적어 둔 숫자는 그대로 두고 재는 방식만 바꾼다 */
+  function switchUnit(id) {
+    var ex = log.exercises[findEx(id)]; if (!ex) return;
+    var to = rowKinds(ex).indexOf('r') >= 0 ? 'minutes' : 'reps', from = to === 'reps' ? 'minutes' : 'reps';
+    ex.by = to;
+    ex.rows.forEach(function (r) { if (r[from]) { r[to] = M.cleanNum(r[from], M.LIMITS[to], 1); r[from] = null; } });
+    renderExercises(); touch();
+    focusIn(id, '[data-f=' + to + ']');
   }
   function delEx(id) {
     var i = findEx(id); if (i < 0) return;
@@ -500,7 +540,7 @@
     if (d && d.y !== new Date().getFullYear()) a.push(d.y + '년');
     if (st.exercises) a.push(st.exercises + '종목');
     if (st.sets) a.push(st.sets + '세트');
-    if (F.duration(l.minutes)) a.push(F.duration(l.minutes));
+    if (F.workoutMinutes(l)) a.push(F.duration(F.workoutMinutes(l)));
     if (l.place) a.push(l.place);
     return a.join(' · ');
   }
@@ -539,15 +579,14 @@
     var l = S.getLog(id); if (!l) return;
     setLog(clone(l), { tab: 'write' });
   }
-  /* 지난 구성으로 오늘 다시 — 운동 · 무게 · 횟수 · 세트를 그대로 가져와 숫자만 고치면 되게 */
+  /* 지난 구성으로 오늘 다시 — 운동 · 무게 · 횟수(분) · 세트를 그대로 가져와 숫자만 고치면 되게 */
   function reuseLog(id) {
     var l = S.getLog(id); if (!l) return;
     var next = M.blankLog();
     next.title = l.title;
     next.exercises = F.visibleExercises(l).map(function (ex) {
       var e = M.blankExercise(); e.name = ex.name;
-      e.rows = ex.rows.map(function (r) { var n = M.blankRow(); n.kg = r.kg; n.reps = r.reps; n.sets = r.sets; return n; });
-      if (!e.rows.length) e.rows = [M.blankRow()];
+      e.rows = ex.rows.length ? ex.rows.map(M.copyRow) : [M.blankRow()];
       return e;
     });
     if (!next.exercises.length) next.exercises = [M.blankExercise()];
@@ -582,11 +621,11 @@
 
   /* ── 빠른 입력 · 가져오기 (글 · 링크 · JSON · 백업을 붙여넣으면 알아서 읽는다) ── */
   function appendExercises(incoming) {
-    log.exercises = log.exercises.filter(function (ex) { return ex.name || ex.rows.some(function (r) { return r.kg || r.reps || r.sets; }); });
+    log.exercises = log.exercises.filter(function (ex) { return ex.name || ex.rows.some(M.rowHasValue); });
     var room = M.LIMITS.exercises - log.exercises.length, add = F.visibleExercises(incoming).slice(0, Math.max(0, room));
     add.forEach(function (ex) {
       var e = M.blankExercise(); e.name = ex.name;
-      e.rows = ex.rows.length ? ex.rows.map(function (r) { var n = M.blankRow(); n.kg = r.kg; n.reps = r.reps; n.sets = r.sets; return n; }) : [M.blankRow()];
+      e.rows = ex.rows.length ? ex.rows.map(M.copyRow) : [M.blankRow()];
       log.exercises.push(e);
     });
     if (!log.exercises.length) log.exercises.push(M.blankExercise());
@@ -606,7 +645,7 @@
   function openImportSheet(mode) {
     var result = { kind: 'none', warnings: [] }, timer = 0, used = false, api;
     var ta = h('textarea', { spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', 'aria-label': '붙여넣을 내용',
-      placeholder: '예)\n어제 · 1시간 15분\n가슴 · 삼두\n위치: 동네 헬스장\n벤치프레스 60kg 10회 5세트\n딥스 12회 3세트' });
+      placeholder: '예) 어제 · 1시간 15분\n가슴 · 삼두\n위치: 동네 헬스장\n벤치프레스 60kg 10회 5세트\n딥스 12회 3세트\n실내 자전거 30분' });
     var found = h('div', { class: 'found', hidden: true, role: 'status' });
     var file = h('input', { type: 'file', accept: '.json,.txt,application/json,text/plain', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
     var pick = h('button', { type: 'button', class: 'link', text: '파일에서 불러오기', onclick: function () { file.click(); } });
@@ -672,7 +711,7 @@
     api = U.openSheet({
       title: mode === 'restore' ? '가져오기' : '빠른 입력',
       body: h('div', {}, [
-        h('p', { class: 'sub', text: mode === 'restore' ? '백업 내용 · 링크 · 운동을 적은 글을 붙여넣으세요.' : '한 줄에 운동 하나씩 적거나 붙여넣으세요. 무게는 안 써도 돼요.' }),
+        h('p', { class: 'sub', text: mode === 'restore' ? '백업 내용 · 링크 · 운동을 적은 글을 붙여넣으세요.' : '한 줄에 운동 하나씩 적거나 붙여넣으세요. 무게는 안 써도 되고, 유산소는 분으로 적으면 돼요.' }),
         ta, found, h('p', { class: 'links' }, [pick, file, wipe])]),
       foot: [{ label: '새 일지로', id: 'imp-new', onClick: function () { apply(true); } }, { label: '넣기', kind: 'pri', id: 'imp-add', onClick: function () { apply(false); } }],
       focus: 'textarea', onClose: function () { root.clearTimeout(timer); drafts[mode] = used ? '' : ta.value; }

@@ -24,7 +24,8 @@ exactly this, and the repository tests compare them on the same cases.
   "place": "동네 헬스장",
   "exercises": [
     {"name": "벤치프레스", "rows": [{"kg": 60, "reps": 10, "sets": 5}]},
-    {"name": "딥스", "rows": [{"reps": 12, "sets": 3}]}
+    {"name": "딥스", "rows": [{"reps": 12, "sets": 3}]},
+    {"name": "실내 자전거", "rows": [{"minutes": 30}]}
   ]
 }
 ```
@@ -33,21 +34,24 @@ exactly this, and the repository tests compare them on the same cases.
 | --- | --- | --- | --- |
 | `v` | number | Schema version. Always 1. The script adds it. | |
 | `date` | string | Day of the workout, `YYYY-MM-DD`. | A real calendar date |
-| `minutes` | number | Duration in minutes. Absent when unknown. | 1 to 1440, whole minutes |
+| `minutes` | number | Duration of the whole workout in minutes. Absent when unknown. | 1 to 1440, whole minutes |
 | `title` | string | Short label for the session. Absent when none. | 40 characters |
 | `place` | string | Where the workout was done. Absent when not given. | 40 characters |
 | `exercises` | array | In the order they were done. | 40 exercises |
 | `exercises[].name` | string | Exercise name. Required. | 60 characters |
-| `exercises[].rows` | array | One row per distinct weight and reps combination. May be empty. | 12 rows |
+| `exercises[].rows` | array | One row per distinct combination of weight and reps (or minutes). May be empty. | 12 rows |
 | `rows[].kg` | number | Weight per rep in kilograms. **Absent when no weight was used.** | 0.01 to 2000, two decimals |
 | `rows[].reps` | number | Repetitions per set. Absent when not given. | 1 to 9999, whole |
+| `rows[].minutes` | number | Time in minutes, **instead of `reps`**: cardio and holds. Per set when there are sets. Absent when not given. | 1 to 1440, whole minutes |
 | `rows[].sets` | number | Number of sets. Absent when not given. | 1 to 999, whole |
+
+A row has `reps` or `minutes`, never both. Given both, the script stops with an error and the app keeps `reps`.
 
 Input conveniences accepted by the script only (the app stores the form above):
 
 - `date` may be `"오늘"`, `"어제"`, `"그제"` (also `"today"`, `"yesterday"`), or missing (today). Resolved in
   Korea time (UTC+9) unless `--utc-offset` or `--today` is given.
-- A one-row exercise may be written flat: `{"name": "딥스", "reps": 12, "sets": 3}`.
+- A one-row exercise may be written flat: `{"name": "딥스", "reps": 12, "sets": 3}`, `{"name": "실내 자전거", "minutes": 30}`.
 - `rows[].lb` instead of `kg`: converted with 1 lb = 0.45359237 kg and rounded to 0.1 kg.
 - Values over a limit are cut to the limit, and text is cut to its length limit, each with a notice.
 - An unknown field name is an error (for example `weight` instead of `kg`), so nothing is dropped silently.
@@ -79,13 +83,15 @@ The weekday is one of 일 월 화 수 목 금 토. Example: `2026.12.29 (화) ·
 - No rows: `N. 이름`.
 - Two or more rows: `N. 이름` on its own line, then each row on its own line indented by three spaces.
 
-**Row**: the parts that exist, in the fixed order weight, reps, sets, joined by ` × ` (space, U+00D7, space):
+**Row**: the parts that exist, in the fixed order weight, reps or minutes, sets, joined by ` × ` (space, U+00D7, space):
 `60kg × 10회 × 5세트`. Without weight: `10회 × 3세트`. Only reps: `15회`. Only sets: `3세트`. Only weight: `32.25kg`.
+Cardio: `30분`. Holds: `1분 × 3세트`, `10kg × 1분 × 3세트`.
 
 **Summary line**: the parts that are not zero, joined by ` · ` (space, U+00B7, space):
 
 - `N종목`: number of exercises.
-- `N세트`: total sets. A row without `sets` but with reps or weight counts as 1 set.
+- `N세트`: total sets. A row without `sets` but with reps or weight counts as 1 set. A row with only minutes
+  adds no set.
 - `볼륨 Nkg` (for example `볼륨 4,056kg`): the sum of weight × reps × sets over rows that have both weight
   and reps (a row without `sets` counts as 1 set). Left out when it is zero.
 
@@ -96,8 +102,9 @@ There is no trailing newline, no emoji and no extra spacing. Lines never end wit
 - Numbers show at most two decimals with trailing zeros removed: `60`, `62.5`, `32.25`.
 - Thousands are grouped with commas: `1,250kg`, `볼륨 13,100kg`.
 - Rounding is half up: 62.125 becomes 62.13, and 10.5 reps becomes 11.
-- Duration: `45분`, `1시간`, `1시간 15분`, `2시간 15분`. Zero or missing duration is not written.
-- Units are fixed: `kg`, `회`, `세트`. Pounds never appear: they are converted first.
+- Duration (date line): `45분`, `1시간`, `1시간 15분`, `2시간 15분`. Zero or missing duration is not written.
+- Minutes in a row are always written in minutes, also from an hour up: `30분`, `90분`.
+- Units are fixed: `kg`, `회`, `분`, `세트`. Pounds never appear: they are converted first.
 
 ## 4. Worked examples
 
@@ -156,6 +163,21 @@ WORKOUT LOG
 3종목 · 4세트
 ```
 
+Cardio and holds in minutes:
+
+```
+WORKOUT LOG
+2026.12.27 (일) · 1시간 40분
+하체 · 유산소
+
+1. 레그프레스 — 200kg × 10회 × 4세트
+2. 플랭크 — 1분 × 3세트
+3. 실내 자전거 — 30분
+4. 러닝 5km — 28분
+
+4종목 · 7세트 · 볼륨 8,000kg
+```
+
 These are the cases in the repository's `tests/fixtures/logs.json`.
 
 ## 5. Link and embedded data
@@ -180,5 +202,7 @@ When it starts, the app reads embedded data first, then the link, then the user'
 - It opens on the preview with the card drawn. **캡처해서 복사** puts a transparent PNG of the card on the
   clipboard, and the opacity slider sets how see-through the card is.
 - The entry is saved to the history kept in that browser. Opening the same entry twice does not duplicate it.
+- On a day with only cardio and no workout duration, the card shows the total of the minutes as the workout time.
+  The text is not changed by this.
 - **빠른 입력** in the app reads the text layout above back into the same entry, so the text alone is enough
   to recreate the card.

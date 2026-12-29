@@ -9,7 +9,8 @@
     "place": "동네 헬스장",           # 선택 · 운동한 곳 (사용자가 말했을 때만)
     "exercises": [
       {"name": "벤치프레스", "rows": [{"kg": 60, "reps": 10, "sets": 5}]},
-      {"name": "딥스", "rows": [{"reps": 12, "sets": 3}]}     # 무게를 안 썼으면 kg 생략
+      {"name": "딥스", "rows": [{"reps": 12, "sets": 3}]},    # 무게를 안 썼으면 kg 생략
+      {"name": "실내 자전거", "rows": [{"minutes": 30}]}       # 유산소 · 버티기는 횟수 대신 시간(분)
     ]
   }
 
@@ -44,7 +45,7 @@ LB_TO_KG = 0.45359237
 
 LOG_KEYS = {"v", "date", "minutes", "title", "place", "exercises"}
 EX_KEYS = {"name", "rows"}
-ROW_KEYS = {"kg", "lb", "reps", "sets"}
+ROW_KEYS = {"kg", "lb", "reps", "minutes", "sets"}
 IGNORED_KEYS = {"id", "createdAt", "updatedAt"}          # 앱 백업에 붙어 있는 값 — 그냥 무시
 
 
@@ -132,7 +133,7 @@ def _check_keys(obj, allowed, where):
 
 
 def normalize(raw, today=None, warnings=None):
-    """입력 JSON → 내보내는 모양의 일지 { v, date, [minutes], [title], [place], exercises:[{name, rows:[{[kg],[reps],[sets]}]}] }"""
+    """입력 JSON → 내보내는 모양의 일지 { v, date, [minutes], [title], [place], exercises:[{name, rows:[{[kg],[reps 또는 minutes],[sets]}]}] }"""
     warn = warnings.append if warnings is not None else (lambda _w: None)
     if isinstance(raw, dict) and isinstance(raw.get("log"), dict):
         raw = raw["log"]                                    # { "log": {…} } 로 감싼 것도 받는다
@@ -187,7 +188,7 @@ def normalize(raw, today=None, warnings=None):
         where = "exercises[%d]" % i
         if not isinstance(ex, dict):
             raise InputError("%s: 객체여야 해요 {\"name\": …, \"rows\": […]}" % where)
-        # 한 줄짜리는 rows 없이 {"name": …, "kg": …, "reps": …, "sets": …} 로 적어도 받는다
+        # 한 줄짜리는 rows 없이 {"name": …, "kg": …, "reps": …, "sets": …} · {"name": …, "minutes": …} 로 적어도 받는다
         if "rows" not in ex and any(k in ex for k in ROW_KEYS):
             ex = {"name": ex.get("name"), "rows": [{k: ex[k] for k in ex if k in ROW_KEYS}],
                   **{k: ex[k] for k in ex if k not in ROW_KEYS and k != "name"}}
@@ -212,7 +213,7 @@ def normalize(raw, today=None, warnings=None):
         for j, r in enumerate(rows, 1):
             rwhere = "%s.rows[%d]" % (where, j)
             if not isinstance(r, dict):
-                raise InputError("%s: 객체여야 해요 {\"kg\": …, \"reps\": …, \"sets\": …}" % rwhere)
+                raise InputError("%s: 객체여야 해요 {\"kg\": …, \"reps\": …, \"sets\": …} · {\"minutes\": …}" % rwhere)
             _check_keys(r, ROW_KEYS, rwhere)
             r = dict(r)
             if r.get("lb") not in (None, "", 0):
@@ -223,16 +224,21 @@ def normalize(raw, today=None, warnings=None):
                     raise InputError("%s: lb는 양수여야 해요: %r" % (rwhere, r["lb"]))
                 r["kg"] = js_round(lb * LB_TO_KG * 10) / 10
                 warn("%s: %slb → %skg으로 바꿔 적었어요" % (rwhere, fmt_num(lb), fmt_num(r["kg"])))
+            if r.get("reps") not in (None, "", 0) and r.get("minutes") not in (None, "", 0):
+                raise InputError("%s: 한 줄에는 reps(횟수)와 minutes(시간) 가운데 하나만 적어요 — 다른 하나는 name에 적으세요 (예: \"줄넘기 1000회\" + minutes 20)" % rwhere)
             o = {}
-            for key, step in (("kg", 0.01), ("reps", 1), ("sets", 1)):
+            for key, step in (("kg", 0.01), ("reps", 1), ("minutes", 1), ("sets", 1)):
                 v = r.get(key)
                 if v in (None, "", 0):
                     continue                                # 안 적은 값 — 무게는 안 쓰면 기록하지 않는다
                 n = clean_num(v, LIMITS[key], step)
                 if n is None:
                     raise InputError("%s: %s는 양수여야 해요: %r" % (rwhere, key, v))
-                if isinstance(v, (int, float)) and v > LIMITS[key]:
+                given = float(v.replace(",", ".")) if isinstance(v, str) else v
+                if given > LIMITS[key]:
                     warn("%s: %s는 %s까지만 적을 수 있어 줄였어요" % (rwhere, key, fmt_num(LIMITS[key])))
+                elif key == "minutes" and given != n:
+                    warn("%s: 시간은 분 단위로만 적을 수 있어 %d분으로 적었어요" % (rwhere, n))
                 o[key] = n
             if o:
                 out_rows.append(o)
@@ -255,6 +261,8 @@ def row_text(r):
         parts.append(fmt_num(r["kg"]) + "kg")
     if _pos(r.get("reps")):
         parts.append(fmt_num(r["reps"]) + "회")
+    elif _pos(r.get("minutes")):
+        parts.append(fmt_num(r["minutes"]) + "분")
     if _pos(r.get("sets")):
         parts.append(fmt_num(r["sets"]) + "세트")
     return " × ".join(parts)

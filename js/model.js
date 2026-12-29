@@ -1,6 +1,7 @@
 /* IronModel — 일지 데이터 (스키마 v1) · 다듬기 · 텍스트로 쓰기 · 링크에 담기
    일지 하나 = { v:1, date:'YYYY-MM-DD', minutes:운동 시간(분 · 없으면 0), title:제목(없으면 ''), place:운동한 곳(없으면 ''),
-                exercises:[{ name:운동명, rows:[{ kg:무게(없으면 null), reps:횟수, sets:세트 }] }] }
+                exercises:[{ name:운동명, rows:[{ kg:무게(없으면 null), reps:횟수, minutes:시간(분), sets:세트 }] }] }
+   횟수와 시간(분)은 한 줄에 하나만 — 유산소 · 버티기는 횟수 대신 분으로 적는다.
    앱 안에서는 여기에 id · createdAt · updatedAt이 붙는다 (밖으로 내보낼 땐 뗀다 — exportLog). */
 (function (root) {
   'use strict';
@@ -42,8 +43,30 @@
     return id;
   }
 
-  function blankRow() { return { id: newId(), kg: null, reps: null, sets: null }; }
-  function blankExercise() { return { id: newId(), name: '', rows: [blankRow()] }; }
+  /* 줄의 값 — 여기서만 정한다 (밖으로 내보내는 차례이기도 하다) */
+  var ROW = [['kg', 0.01], ['reps', 1], ['minutes', 1], ['sets', 1]];
+  /* 줄 하나 다듬기 · 베끼기 (id는 따로 준다) */
+  function cleanRow(r, id) {
+    var out = { id: id || newId() };
+    ROW.forEach(function (f) { out[f[0]] = r ? cleanNum(r[f[0]], LIMITS[f[0]], f[1]) : null; });
+    if (out.reps) out.minutes = null;
+    return out;
+  }
+  function copyRow(r) { return cleanRow(r); }
+  function rowHasValue(r) { return !!r && ROW.some(function (f) { return !!r[f[0]]; }); }
+  /* 값이 있는 것만 (링크 · 백업에 담는 모양) */
+  function rowValues(r) { var o = {}; ROW.forEach(function (f) { if (r[f[0]]) o[f[0]] = r[f[0]]; }); return o; }
+
+  /* 보통 횟수가 아니라 시간으로 재는 운동의 이름인가 (유산소 · 구기 · 요가 · 스트레칭). 낱말만 겹치는 근력 운동(자전거 크런치 · 워킹 런지 · 매달리기)은 아니다.
+     여기 없는 이름도 화면의 '분으로 적기'로 바꾸거나, 한 번 분으로 적어 두면 다음부터 그렇게 나온다 */
+  var RE_TIMED = new RegExp('자전거|[사싸]이클|바이크|스피닝|[러런]닝|런(?=$|[\\s\\d(])|트레드\\s*밀|달리기|뛰기|조깅|마라톤|걷기|산책|워킹|등산|하이킹|트[레래]킹|계단|스텝\\s*밀|스[테텝]퍼|마이\\s*마운틴|[일엘]립티[컬칼]|크로스\\s*트레이너|로[잉윙]\\s*머신|스키\\s*(?:에르그|머신)|줄넘기|수영|스케이트' +
+    '|^(?:준비|정리)\\s*운동$|^(?:워밍|웜)\\s*업$|^쿨\\s*다운$|유산소|인터벌|타바타|[서써]킷|에어로빅|줌바|댄스|축구|풋살|농구|배구|족구|배드민턴|테니스|탁구|스쿼시|골프|복싱|주짓수|클라이밍|크로스핏|요가|필라테스|스트레칭|폼\\s*롤[러링]' +
+    '|cardio|hiit|tabata|\\b(?:bik(?:e|ing)|cycl(?:e|ing)|spin(?:ning)?|run(?:ning)?|jog(?:ging)?|walk(?:ing)?|hik(?:e|ing)|swim(?:ming)?|stairs?|rower|yoga|pilates|boxing|stretch(?:ing)?)\\b|treadmill|stair\\s*master|step\\s*mill|stepper|elliptical|rowing\\s*machine|ski\\s*erg|jump\\s*rope', 'i');
+  var RE_NOT_TIMED = /크런치|런지|스쿼트|데드리프트|프레스|레이즈|플랭크|푸[시쉬]업|풀업|버피|매달리기|(?:벌려|멀리|높이)\s*뛰기|마운틴\s*클라이|밴드|몬스터|파머|crunch|lunge|squat|deadlift|press|raise|plank|farmer|monster|duck|crab|bear|wall|hand/i;
+  function byTime(name) { return RE_TIMED.test(name) && !RE_NOT_TIMED.test(name); }
+
+  function blankRow() { return cleanRow(null); }
+  function blankExercise() { return { id: newId(), name: '', by: '', rows: [blankRow()] }; }
   function blankLog(date) {
     var now = Date.now();
     return { id: newId(), v: SCHEMA, date: cleanDate(date) || today(), minutes: 0, title: '', place: '', exercises: [blankExercise()], createdAt: now, updatedAt: now };
@@ -69,21 +92,15 @@
     exs.forEach(function (ex) {
       if (!ex || typeof ex !== 'object') return;
       var rows = Array.isArray(ex.rows) ? ex.rows.slice(0, LIMITS.rows) : [];
-      var out = { id: cleanId(ex.id, seen), name: cleanText(ex.name, LIMITS.name), rows: [] };
-      rows.forEach(function (r) {
-        if (!r || typeof r !== 'object') return;
-        out.rows.push({
-          id: cleanId(r.id, seen),
-          kg: cleanNum(r.kg, LIMITS.kg, 0.01), reps: cleanNum(r.reps, LIMITS.reps, 1), sets: cleanNum(r.sets, LIMITS.sets, 1)
-        });
-      });
+      /* by = 손으로 고른 재는 방식 ('minutes' | 'reps' · 안 골랐으면 '') — 화면에만 쓰고 내보내지 않는다 */
+      var out = { id: cleanId(ex.id, seen), name: cleanText(ex.name, LIMITS.name), by: ex.by === 'minutes' || ex.by === 'reps' ? ex.by : '', rows: [] };
+      rows.forEach(function (r) { if (r && typeof r === 'object') out.rows.push(cleanRow(r, cleanId(r.id, seen))); });
       if (!out.rows.length) out.rows.push(blankRow());
       log.exercises.push(out);
     });
     return log;
   }
 
-  function rowHasValue(r) { return !!(r && (r.kg || r.reps || r.sets)); }
   /* 적은 것이 하나도 없는 일지인가 (운동명 · 숫자 · 제목 · 위치 · 시간 모두 비어 있음) */
   function isEmpty(log) {
     if (!log) return true;
@@ -98,13 +115,7 @@
     if (log.title) out.title = log.title;
     if (log.place) out.place = log.place;
     out.exercises = F.visibleExercises(log).map(function (ex) {
-      return { name: ex.name, rows: ex.rows.map(function (r) {
-        var o = {};
-        if (r.kg) o.kg = r.kg;
-        if (r.reps) o.reps = r.reps;
-        if (r.sets) o.sets = r.sets;
-        return o;
-      }) };
+      return { name: ex.name, rows: ex.rows.map(rowValues) };
     });
     return out;
   }
@@ -161,7 +172,7 @@
   root.IronModel = {
     SCHEMA: SCHEMA, LIMITS: LIMITS, newId: newId, today: today, addDays: addDays, ymd: ymd,
     cleanNum: cleanNum, cleanText: cleanText, cleanDate: cleanDate,
-    blankRow: blankRow, blankExercise: blankExercise, blankLog: blankLog,
+    blankRow: blankRow, copyRow: copyRow, rowHasValue: rowHasValue, rowValues: rowValues, blankExercise: blankExercise, blankLog: blankLog, byTime: byTime,
     normalizeLog: normalizeLog, isEmpty: isEmpty, exportLog: exportLog, contentKey: contentKey, fingerprint: fingerprint, sameContent: sameContent,
     toText: toText, encodePayload: encodePayload, decodePayload: decodePayload
   };

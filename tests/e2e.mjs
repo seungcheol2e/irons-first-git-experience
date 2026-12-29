@@ -92,7 +92,7 @@ async function group(title, base, fn) {
     page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
     await page.goto(url);
     await page.waitForSelector('html.ready');
-    return { ctx, page };
+    return { ctx, page, url };
   };
   try { await fn({ step, open, base }); await step('실행 중 오류가 없었다', async () => { assert.deepEqual(errors, []); }); }
   catch (e) { results.push({ name: title, ok: false }); lines.push('  ✗ ' + title + ' 묶음이 멈췄다\n    ' + String(e && e.stack || e).split('\n').slice(0, 6).join('\n    ')); }
@@ -114,7 +114,7 @@ async function mainFlow({ step, open }) {
   await step('운동을 적으면 자동 저장되고 카드가 그려진다', async () => {
     await fillSample(a.page);
     assert.equal(await a.page.textContent('#ex-count'), '3');
-    await a.page.waitForFunction(() => { const s = JSON.parse(localStorage.getItem('ironlog.v1') || 'null'); return s && s.logs.length === 1 && s.logs[0].exercises.length === 3; });
+    await a.page.waitForFunction(() => { const s = JSON.parse(localStorage.getItem('ironlog.v1') || 'null'); const e = s && s.logs.length === 1 && s.logs[0].exercises[2]; return !!e && e.rows[0].sets === 3; });   // 마지막 숫자까지 저장될 때까지
     const s = await stored(a.page);
     assert.equal(s.logs[0].minutes, 75);
     assert.equal(s.logs[0].place, '동네 헬스장');
@@ -279,6 +279,11 @@ async function suggestions({ step, open }) {
     assert.equal(await g.page.evaluate(() => document.activeElement.getAttribute('data-f')), 'kg');
     assert.equal(await g.page.locator('.sug').count(), 0);
     assert.equal(await g.page.evaluate(() => IronApp.getLog().exercises[0].name), '벤치프레스');
+  });
+  await step('숫자를 치자마자 기록 탭으로 가도 방금 적은 것이 보인다', async () => {
+    await g.page.evaluate(() => { const i = document.querySelector('[data-f=reps]'); i.value = '10'; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.tabbar [data-tab=history]').click(); });
+    assert.match(await g.page.locator('#hist-list .item').textContent(), /벤치프레스.*1종목 · 1세트/s);
+    await g.page.click('.tabbar [data-tab=write]');
   });
   await step('위치만 비우면 카드 · 글 · 저장에서 빠진다', async () => {
     await g.page.fill('#f-place', '집'); await g.page.fill('#f-place', '');
@@ -651,6 +656,106 @@ async function narrowLayout({ step, open }) {
   }
 }
 
+/* 유산소 · 버티기는 횟수 대신 분으로 */
+async function cardio({ step, open }) {
+  const c = await open(), { page } = c;
+  const card = (i) => page.locator('#ex-list .ex').nth(i);
+  const fields = (i) => card(i).locator('.row').evaluateAll((rows) => rows.map((r) => [...r.querySelectorAll('input')].map((e) => e.getAttribute('data-f') + (e.value ? '=' + e.value : '')).join(' ')));
+  const lines = () => page.evaluate(() => IronModel.toText(IronApp.getLog()).split('\n').filter((l) => /^(\d+\. |   )/.test(l)));
+  const focused = () => page.evaluate(() => document.activeElement.getAttribute('data-f'));
+  /* 카드에 실제로 그려지는 글자 */
+  await page.addInitScript(() => { const p = CanvasRenderingContext2D.prototype, f = p.fillText; window.drawn = []; p.fillText = function (t, ...r) { window.drawn.push(String(t)); return f.call(this, t, ...r); }; });
+  await page.reload(); await page.waitForSelector('html.ready');
+  const drawn = async () => { await page.click('.tabbar [data-tab=preview]'); await page.evaluate(() => { window.drawn = []; document.dispatchEvent(new Event('visibilitychange')); }); await page.waitForFunction(() => window.drawn.length > 0); const t = await page.evaluate(() => window.drawn.join(' ')); await page.click('.tabbar [data-tab=write]'); return t; };
+
+  await step('자전거라고 적으면 무게 · 횟수 칸이 시간(분) 칸으로 바뀐다 (이름 칸은 그대로 쓰는 중)', async () => {
+    assert.deepEqual(await fields(0), ['kg reps sets']);
+    await card(0).locator('.ex-name').click(); await page.keyboard.type('실내 자전거');
+    assert.deepEqual(await fields(0), ['minutes sets']); assert.equal(await focused(), 'name'); assert.equal(await card(0).locator('.ex-name').inputValue(), '실내 자전거');
+    await card(0).locator('.ex-name').fill('실내 자전거 크런치'); assert.deepEqual(await fields(0), ['kg reps sets'], '낱말만 겹치는 근력 운동');
+    await card(0).locator('.ex-name').fill('ㅅㄴ'); await page.locator('.sug button', { hasText: /^실내 자전거$/ }).click();
+    assert.equal(await focused(), 'minutes', '골라 쓰면 바로 시간 칸으로');
+    await page.keyboard.type('30');
+    assert.deepEqual(await lines(), ['1. 실내 자전거 — 30분']);
+    await page.evaluate(() => IronApp.flush());
+    assert.deepEqual((await stored(page)).logs[0].exercises[0].rows.map((r) => [r.kg, r.reps, r.minutes, r.sets]), [[null, null, 30, null]]);
+  });
+  await step('유산소만 한 날 — 카드에 30분이 그려지고, 그 합이 운동 시간으로 보인다', async () => {
+    const t = await drawn();
+    assert.match(t, /실내 자전거/); assert.match(t, /30 ?분/); assert.ok(!/회|볼륨|kg/.test(t), t);
+    await page.click('.tabbar [data-tab=history]');
+    assert.match(await page.textContent('#hist-list .item'), /1종목 · 30분/);
+    await page.click('.tabbar [data-tab=write]');
+    assert.equal(await page.inputValue('#f-mins'), '', '운동 시간 칸을 마음대로 채우지는 않는다');
+  });
+  await step('시간이 다른 세트 — 앞줄의 분을 이어받고 시간 칸으로 간다 · 소수는 분으로 맞춘다', async () => {
+    assert.equal(await card(0).locator('[data-act=row-add]').textContent(), '+ 시간이 다른 세트');
+    await card(0).locator('[data-act=row-add]').click();
+    assert.equal(await focused(), 'minutes'); assert.deepEqual(await fields(0), ['minutes=30 sets', 'minutes=30 sets']);
+    await card(0).locator('[data-f=minutes]').nth(1).fill('12.5'); await card(0).locator('[data-f=sets]').nth(1).fill('2');
+    assert.deepEqual(await fields(0), ['minutes=30 sets', 'minutes=13 sets=2']);
+    assert.deepEqual(await lines(), ['1. 실내 자전거', '   30분', '   13분 × 2세트']);
+    await card(0).locator('[data-act=row-del]').nth(1).click();
+  });
+  await step('플랭크처럼 분으로도 재는 운동 — 분으로 적기를 누르면 무게 × 분 × 세트', async () => {
+    await page.click('#btn-add-ex'); await card(1).locator('.ex-name').fill('플랭크');
+    assert.deepEqual(await fields(1), ['kg reps sets']);
+    await card(1).locator('[data-act=unit]', { hasText: '분으로 적기' }).click();
+    assert.deepEqual(await fields(1), ['kg minutes sets']); assert.equal(await focused(), 'minutes');
+    await page.keyboard.type('1'); await card(1).locator('[data-f=sets]').fill('3');
+    assert.deepEqual(await lines(), ['1. 실내 자전거 — 30분', '2. 플랭크 — 1분 × 3세트']);
+    assert.equal(await card(1).locator('.ex-foot .unit').count(), 0, '다 적었으면 조용히');
+  });
+  await step('메뉴에서도 횟수 ↔ 분을 바꾼다 (적어 둔 숫자는 남는다)', async () => {
+    const pick = async (text) => { await card(1).locator('[data-act=ex-menu]').click(); await page.locator('.menu button', { hasText: text }).click(); };
+    const gone = () => page.waitForFunction(() => !document.querySelector('.menu'));
+    await pick('횟수로 적기'); await gone(); assert.deepEqual(await fields(1), ['kg reps=1 sets=3']); assert.deepEqual((await lines())[1], '2. 플랭크 — 1회 × 3세트');
+    await pick('분으로 적기'); await gone(); assert.deepEqual(await fields(1), ['kg minutes=1 sets=3']);
+    await pick('복제'); await gone(); assert.deepEqual(await fields(2), ['kg minutes=1 sets=3']);
+    await card(2).locator('[data-act=ex-menu]').click(); await page.locator('.menu button.danger').click();
+  });
+  await step('빠른 입력 — 유산소의 분을 읽어 시간 칸에 넣는다', async () => {
+    await page.click('#btn-quick'); await page.fill('.sheet textarea', '벤치프레스 60 10 5, 러닝 5km 30분\n자전거 20');
+    await page.waitForFunction(() => /3종목을 찾았어요/.test(document.querySelector('.sheet .found')?.textContent || ''));
+    assert.deepEqual(await page.locator('.sheet .found li').allTextContents(), ['벤치프레스60kg × 10회 × 5세트', '러닝 5km30분', '자전거20분']);
+    await page.click('#imp-add'); await page.waitForSelector('.sheet', { state: 'detached' });
+    assert.deepEqual([await fields(2), await fields(3), await fields(4)], [['kg=60 reps=10 sets=5'], ['minutes=30 sets'], ['minutes=20 sets']]);
+    const t = await drawn(); assert.match(t, /60 ?kg/); assert.match(t, /10 ?회/); assert.match(t, /20 ?분/); assert.match(t, /1 ?분/);
+  });
+  await step('다음에 같은 운동을 적으면 지난번의 분을 보여 주고 채운다 · 지난 구성으로 오늘 다시', async () => {
+    await page.fill('#f-date', await page.evaluate(() => IronModel.addDays(IronModel.today(), -2))); await page.evaluate(() => IronApp.flush());
+    await page.click('#btn-new'); await card(0).locator('.ex-name').fill('플랭크');
+    assert.deepEqual(await fields(0), ['kg minutes sets'], '지난번에 분으로 적은 운동은 처음부터 분 칸');
+    const last = card(0).locator('.last'); assert.match(await last.textContent(), /지난번 [\d.]+ · 1분 × 3세트/); await last.click();
+    assert.deepEqual(await fields(0), ['kg minutes=1 sets=3']);
+    await page.click('.tabbar [data-tab=history]'); await page.locator('#hist-list .item').last().locator('[data-menu]').click(); await page.locator('.menu button', { hasText: '오늘 다시' }).click();
+    assert.deepEqual([await fields(0), await fields(1), await fields(3)], [['minutes=30 sets'], ['kg minutes=1 sets=3'], ['minutes=30 sets']]);
+  });
+  await step('링크로 열어도 분이 그대로', async () => {
+    const hash = await page.evaluate(() => IronModel.encodePayload({ log: { date: '2026-12-20', exercises: [{ name: '수영', rows: [{ minutes: 40 }] }] }, view: 'write' }));
+    await page.goto('about:blank'); await page.goto(new URL('#log=' + hash, c.url).href); await page.waitForSelector('html.ready');
+    await page.click('.tabbar [data-tab=write]');
+    assert.deepEqual(await fields(0), ['minutes=40 sets']); assert.deepEqual(await lines(), ['1. 수영 — 40분']);
+  });
+  await c.ctx.close();
+  for (const w of [390, 360, 320]) await step(w + 'px — 시간 칸의 숫자가 잘리거나 옆으로 넘치지 않는다', async () => {
+    const n = await open({ viewport: { width: w, height: 664 }, screen: { width: w, height: 664 } }), ex = (i) => n.page.locator('#ex-list .ex').nth(i);
+    await n.page.fill('#f-hours', '1'); await n.page.fill('#f-mins', '15');
+    await ex(0).locator('.ex-name').fill('실내 자전거'); await ex(0).locator('[data-act=row-add]').click();
+    for (const j of [0, 1]) { await ex(0).locator('[data-f=minutes]').nth(j).fill('1440'); await ex(0).locator('[data-f=sets]').nth(j).fill('10'); }
+    await n.page.click('#btn-add-ex'); await ex(1).locator('.ex-name').fill('플랭크'); await ex(1).locator('[data-act=unit]').click(); await ex(1).locator('[data-act=row-add]').click();
+    for (const j of [0, 1]) for (const [f, v] of [['kg', '102.5'], ['minutes', '100'], ['sets', '10']]) await ex(1).locator('[data-f=' + f + ']').nth(j).fill(v);
+    await n.page.click('#btn-add-ex'); await ex(2).locator('.ex-name').fill('천국의 계단');
+    const m = await n.page.evaluate(() => ({
+      over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      cut: [...document.querySelectorAll('.num input, .ex-foot .link:not(.last)')].filter((e) => e.scrollWidth > e.clientWidth).map((e) => (e.value || e.textContent) + ' ' + e.scrollWidth + '>' + e.clientWidth),
+      sets: [...document.querySelectorAll('#ex-list .ex')].slice(0, 2).map((e) => Math.round(e.querySelector('[data-f=sets]').closest('.num').getBoundingClientRect().left)) }));
+    assert.equal(m.over, 0); assert.deepEqual(m.cut, []); assert.equal(m.sets[0], m.sets[1], '세트 칸은 다른 운동과 같은 자리');
+    assert.equal(await ex(2).locator('[data-f=minutes]').getAttribute('placeholder'), '시간(분)');
+    await n.ctx.close();
+  });
+}
+
 /* 켜 둔 채 날이 바뀜 */
 async function nextDay({ step, open }) {
   const hide = (page, hidden) => page.evaluate((h) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
@@ -735,6 +840,7 @@ const only = process.argv[2] || '';
 await Promise.all([
   ['작성 · 캡처 · 기록', mainFlow],
   ['골라 쓰기', suggestions],
+  ['유산소는 분으로', cardio],
   ['빠른 손', quickHands],
   ['탭 두 개', twoTabs],
   ['날이 바뀜', nextDay],

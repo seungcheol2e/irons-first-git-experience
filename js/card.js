@@ -17,7 +17,6 @@
   var SECTION_GAP = 17;                                  // 선과 내용 사이
   var ROW_LH = 21, ROW_PAD = 8, COL_GAP = 12, NAME_GAP = 16, NAME_LINES = 3;
   var MAX_AREA = 16e6, MAX_SIDE = 16000;                  // 아이폰 사파리(17 이하)의 캔버스 한도 4096×4096 — 넘으면 오류 없이 하얗게 비므로 배율을 낮춘다
-  var UNITS = { kg: 'kg', reps: '회', sets: '세트' };
 
   var TONES = {
     light: {
@@ -142,7 +141,7 @@
   /* ── 레이아웃: 재기만 한다 → { ops, height } ─────────────────────── */
   /* 수치 넷 가운데 있는 것만, 앞의 둘이 큰 수치가 되고 나머지는 머리글 오른쪽의 작은 글씨로 간다 */
   function figures(log, F) {
-    var st = F.stats(log), dur = F.duration(log.minutes), out = [];
+    var st = F.stats(log), dur = F.duration(F.workoutMinutes(log)), out = [];
     if (dur) out.push({ label: '운동 시간', value: dur });
     if (st.volume > 0) out.push({ label: '총 볼륨', value: F.num(st.volume) + 'kg' });
     if (st.sets > 0) out.push({ label: '총 세트', value: F.num(st.sets) + '세트' });
@@ -218,20 +217,19 @@
 
   function layoutList(ops, y, exs, th, F) {
     if (!exs.length) return y;
-    var ink = th.ink, colW = { kg: 0, reps: 0, sets: 0 }, right = {}, edge = PAD + INNER;
-    // 1) 칸 너비는 내용에서 잰다 — 숫자 + 단위를 한 덩어리로 오른쪽 맞춤
+    var ink = th.ink, colW = { kg: 0, count: 0, sets: 0 }, right = {}, edge = PAD + INNER;
+    // 1) 칸 너비는 내용에서 잰다 — 숫자 + 단위를 한 덩어리로 오른쪽 맞춤 (무게 · 횟수나 분 · 세트)
     var blocks = exs.map(function (ex) {
       return { name: ex.name, rows: ex.rows.map(function (r) {
-        var p = F.rowParts(r), cells = {};
-        Object.keys(UNITS).forEach(function (k) {
-          if (!p[k]) return;
-          cells[k] = makeRun([{ s: p[k], st: T.num, color: ink.main }, { s: UNITS[k], st: T.unit, color: ink.sub, gap: 1.5 }]);
-          colW[k] = Math.max(colW[k], cells[k].w);
+        var cells = {};
+        F.rowCells(r).forEach(function (c) {
+          cells[c.col] = makeRun([{ s: c.n, st: T.num, color: ink.main }, { s: c.unit, st: T.unit, color: ink.sub, gap: 1.5 }]);
+          colW[c.col] = Math.max(colW[c.col], cells[c.col].w);
         });
         return cells;
       }) };
     });
-    ['sets', 'reps', 'kg'].forEach(function (k) { if (colW[k]) { right[k] = edge; edge -= colW[k] + COL_GAP; } });
+    ['sets', 'count', 'kg'].forEach(function (k) { if (colW[k]) { right[k] = edge; edge -= colW[k] + COL_GAP; } });
     var nameW = Math.max(24, (edge < PAD + INNER ? edge + COL_GAP - NAME_GAP : edge) - PAD);
     // 2) 운동마다 한 덩어리 — 이름은 한 번, 줄이 여럿이면 숫자만 아래로 쌓는다
     ops.push(ruleOp(PAD, y, INNER, 0, th.ruleStrong));

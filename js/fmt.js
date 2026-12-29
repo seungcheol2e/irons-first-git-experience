@@ -37,32 +37,31 @@
 
   function pos(n) { return typeof n === 'number' && isFinite(n) && n > 0; }
 
-  /* 카드에 보일 운동만 (이름이 있는 것) · 줄은 무게 · 횟수 · 세트 중 하나라도 있는 것만 */
+  /* 카드에 보일 운동만 (이름이 있는 것) · 줄은 무게 · 횟수 · 시간(분) · 세트 중 하나라도 있는 것만 */
   function visibleExercises(log) {
     var out = [];
     (log && log.exercises || []).forEach(function (ex) {
       var name = String(ex && ex.name || '').trim();
       if (!name) return;
-      var rows = (ex.rows || []).filter(function (r) { return r && (pos(r.kg) || pos(r.reps) || pos(r.sets)); });
+      var rows = (ex.rows || []).filter(function (r) { return r && (pos(r.kg) || pos(r.reps) || pos(r.minutes) || pos(r.sets)); });
       out.push({ name: name, rows: rows });
     });
     return out;
   }
 
-  /* 한 줄 → 조각 { kg:'60', reps:'10', sets:'5' } (없는 값은 '') */
-  function rowParts(r) {
-    return { kg: pos(r.kg) ? num(r.kg) : '', reps: pos(r.reps) ? num(r.reps) : '', sets: pos(r.sets) ? num(r.sets) : '' };
+  /* 한 줄 → 칸 [{ col:'kg'|'count'|'sets', n:'60', unit:'kg' }, …] (없는 값은 빠진다). 시간(분)은 횟수와 같은 칸 — 유산소가 있어도 카드의 칸이 늘지 않는다 */
+  function rowCells(r) {
+    var a = [];
+    if (pos(r.kg)) a.push({ col: 'kg', n: num(r.kg), unit: 'kg' });
+    if (pos(r.reps)) a.push({ col: 'count', n: num(r.reps), unit: '회' });
+    else if (pos(r.minutes)) a.push({ col: 'count', n: num(r.minutes), unit: '분' });
+    if (pos(r.sets)) a.push({ col: 'sets', n: num(r.sets), unit: '세트' });
+    return a;
   }
-  /* 한 줄 → '60kg × 10회 × 5세트' · 무게가 없으면 '10회 × 3세트' */
-  function rowText(r) {
-    var p = rowParts(r), a = [];
-    if (p.kg) a.push(p.kg + 'kg');
-    if (p.reps) a.push(p.reps + '회');
-    if (p.sets) a.push(p.sets + '세트');
-    return a.join(' × ');
-  }
+  /* 한 줄 → '60kg × 10회 × 5세트' · 무게가 없으면 '10회 × 3세트' · 유산소는 '30분' */
+  function rowText(r) { return rowCells(r).map(function (c) { return c.n + c.unit; }).join(' × '); }
 
-  /* 요약 — 종목 수 · 총 세트 · 총 볼륨(kg · 무게 × 횟수 × 세트의 합 · 무게 없는 줄은 뺌) */
+  /* 요약 — 종목 수 · 총 세트 (분만 적은 줄은 세지 않는다) · 총 볼륨(kg · 무게 × 횟수 × 세트의 합 · 무게 없는 줄은 뺌) */
   function stats(log) {
     var exs = visibleExercises(log), sets = 0, vol = 0;
     exs.forEach(function (ex) {
@@ -75,5 +74,13 @@
     return { exercises: exs.length, sets: sets, volume: Math.round(vol * 100) / 100 };
   }
 
-  root.IronFmt = { parseDate: parseDate, dateParts: dateParts, duration: duration, num: num, visibleExercises: visibleExercises, rowParts: rowParts, rowText: rowText, stats: stats };
+  /* 운동 시간(분) — 따로 적지 않았어도, 모든 운동을 분으로 적은 날(유산소만 한 날)에는 그 합 */
+  function workoutMinutes(log) {
+    if (log.minutes) return log.minutes;
+    var rows = [], timed = visibleExercises(log).every(function (ex) { rows = rows.concat(ex.rows); return ex.rows.length > 0; });
+    if (!timed || !rows.every(function (r) { return pos(r.minutes) && !pos(r.reps); })) return 0;
+    return rows.reduce(function (sum, r) { return sum + r.minutes * (pos(r.sets) ? r.sets : 1); }, 0);
+  }
+
+  root.IronFmt = { parseDate: parseDate, dateParts: dateParts, duration: duration, num: num, visibleExercises: visibleExercises, rowCells: rowCells, rowText: rowText, stats: stats, workoutMinutes: workoutMinutes };
 })(typeof window !== 'undefined' ? window : globalThis);

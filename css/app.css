@@ -146,7 +146,7 @@ input::placeholder,textarea::placeholder{color:var(--ph);opacity:1}
 input:placeholder-shown{text-overflow:ellipsis}
 input[type=date]{display:flex;align-items:center;height:44px;min-width:0;font-variant-numeric:tabular-nums;text-align:left}   /* 사파리: 높이를 min-height로만 주면 날짜 글자가 위로 붙는다 */
 input[type=date]::-webkit-date-and-time-value{text-align:left}
-textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
+textarea{min-height:170px;padding:12px;line-height:1.5;resize:vertical}
 /* 숫자 칸 + 단위 (60 kg · 10 회 · 5 세트) — 칸 전체가 눌리는 곳 */
 .num{display:flex;align-items:center;min-width:0;min-height:44px;padding:0 10px 0 4px;border:1px solid transparent;border-radius:var(--r-sm);background:var(--fill);cursor:text;
   transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease}
@@ -156,6 +156,7 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
 .num input[type=text]:focus{background:transparent;box-shadow:none}
 .num span{flex:none;color:var(--muted);font-size:var(--t-sub);font-weight:500}
 .dur{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.dur .num{padding:0 8px 0 0}.dur .num input[type=text]{padding:0 3px 0 4px}   /* 좁은 화면에서 '1 시간'의 숫자가 잘리지 않게 안쪽 여백을 줄인다 */
 
 /* 골라 쓰기 — 운동명 · 위치 칸에 들어가면 그 아래에 써 본 것들이 칩으로 한 줄 (옆으로 밀어 본다) */
 .sug{display:flex;gap:6px;margin:6px -16px 2px;padding:2px 16px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain;
@@ -174,9 +175,10 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
 .ex input.ex-name{flex:1;min-width:0;min-height:40px;padding:0 2px;border:0;border-radius:0;background:transparent;box-shadow:none;font-size:var(--t-head);font-weight:600;letter-spacing:-.015em}
 .ex input.ex-name:focus{background:transparent;box-shadow:none}
 .rows{display:grid;gap:6px;margin-top:4px}
-.row{display:grid;grid-template-columns:minmax(0,1.3fr) auto minmax(0,1fr) auto minmax(0,1.02fr) auto;align-items:center;gap:5px}   /* 무게 칸이 가장 넓다 (102.5) */
+.row{display:grid;grid-template-columns:minmax(0,1.3fr) 9px minmax(0,1fr) 9px minmax(0,1.02fr) auto;align-items:center;gap:5px}   /* 무게 칸이 가장 넓다 (102.5) */
+.row.time .num:first-child{grid-column:span 3}   /* 유산소 — 분 칸이 무게 자리까지 (세트 칸은 다른 운동과 같은 자리) */
 .row .num:has(input:placeholder-shown) span{display:none}   /* 빈 칸에는 '세트'만, 적으면 '5 세트' */
-.row .x{color:var(--g3);font-size:14px;font-weight:600}
+.row .x{color:var(--g3);font-size:14px;font-weight:600;text-align:center}
 .row .ibtn{width:32px;height:32px;margin-right:-6px}
 .row.solo .ibtn{display:none}
 .ex-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);min-height:36px;margin-top:2px}
@@ -184,6 +186,7 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
 .link:active{opacity:.6}
 .links{display:flex;gap:var(--s4)}
 .last.need{color:#8A5A00;font-weight:600}
+.link.unit{flex:none;color:var(--muted);white-space:nowrap}
 .last{color:var(--hint);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* ── 미리보기 — 카드 이미지가 놓이는 자리 (투명 무늬 · 사진 흉내 바탕) ── */
@@ -260,7 +263,7 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
 .sheet-body{padding:6px 20px 8px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .sheet-body p{color:var(--ink2);font-size:var(--t-body);line-height:1.55}
 .sheet-body p+p,.sheet-body p+textarea,.sheet-body textarea+p{margin-top:var(--s2)}
-.sheet-body p.sub{color:var(--muted);font-size:var(--t-sub)}
+.sheet-body p.sub{color:var(--muted);font-size:var(--t-sub);word-break:keep-all}
 .sheet-body pre{margin:var(--s2) 0 0;padding:10px 12px;border-radius:var(--r-sm);background:var(--fill);color:var(--ink2);font:500 13px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap}
 .sheet-body .shot{display:grid;place-items:center;margin-top:var(--s2);padding:12px;border-radius:var(--r-md);background:repeating-conic-gradient(#E4E5EA 0 25%,#F6F6F8 0 50%) 0 0/20px 20px}
 .sheet-body .shot img{display:block;max-width:100%;max-height:52vh;height:auto;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
@@ -320,7 +323,7 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
   .ctl-row .lbl{min-width:60px}.row{gap:3px}.num{padding-right:7px}
   input[type=date]::-webkit-calendar-picker-indicator{display:none}   /* 날짜 끝이 아이콘에 가리지 않게 (눌러도 달력은 그대로 열린다) */
 }
-@media (max-width:339px){.row{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.02fr) auto;gap:5px}.row .x{display:none}}
+@media (max-width:339px){.row{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.02fr) auto;gap:5px}.row .x{display:none}.row.time .num:first-child{grid-column:span 2}}
 @media (hover:hover){
   .hbtn:hover{background:var(--press)}.ibtn:hover{background:var(--fill)}.row2 button:hover,.sheet-foot button:not(.pri):hover{background:var(--fill2)}
   .item-main:hover{background:rgba(118,118,128,.06)}.menu button:not(:disabled):hover{background:rgba(var(--ar),.1)}.tabbar button:not(.on):hover{background:var(--press)}

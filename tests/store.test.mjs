@@ -107,6 +107,19 @@ test('백업 — 내보냈다가 다시 넣으면 그대로, 두 번 넣어도 �
   assert.equal(JSON.stringify(b.S.exportBackup().logs), JSON.stringify(backup.logs));
 });
 
+test('분으로 적은 기록 — 백업에 담기고, 다음에 같은 운동을 적을 때 지난 시간으로 꺼낸다', () => {
+  const a = tab(disk());
+  a.S.putLog(a.M.normalizeLog({ date: '2026-12-20', exercises: [{ name: '실내 자전거', rows: [{ minutes: 30 }] }, { name: '플랭크', rows: [{ kg: 10, minutes: 1, sets: 3 }] }] }));
+  a.S.putLog(a.M.normalizeLog({ date: '2026-12-27', exercises: [{ name: '실내 자전거', rows: [{ minutes: 45 }, {}] }, { name: '', rows: [{ minutes: 20 }] }] }));
+  const backup = JSON.parse(JSON.stringify(a.S.exportBackup()));
+  assert.deepEqual(backup.logs.flatMap((l) => l.exercises), [{ name: '실내 자전거', rows: [{ minutes: 45 }] }, { name: '', rows: [{ minutes: 20 }] }, { name: '실내 자전거', rows: [{ minutes: 30 }] }, { name: '플랭크', rows: [{ kg: 10, minutes: 1, sets: 3 }] }]);
+  const b = tab(disk());
+  assert.deepEqual({ ...b.S.importLogs(backup.logs) }, { added: 2, skipped: 0 });
+  assert.deepEqual({ ...b.S.importLogs(backup.logs) }, { added: 0, skipped: 2 });
+  const last = b.S.lastRowsFor('실내 자전거', '없는 id');
+  assert.equal(last.date, '2026-12-27'); assert.equal(JSON.stringify(last.rows), '[{"minutes":45}]');
+});
+
 test('백업 — 이름을 아직 안 적은 운동의 숫자도 빠뜨리지 않는다', () => {
   const a = tab(disk());
   a.S.putLog(a.M.normalizeLog({ date: '2026-12-29', title: '쓰는 중', exercises: [{ name: '스쿼트', rows: [{ kg: 100, reps: 5, sets: 5 }, {}] }, { name: '', rows: [{ kg: 60, reps: 10 }, {}] }, { name: '', rows: [{}] }] }));

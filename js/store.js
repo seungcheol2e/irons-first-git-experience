@@ -125,7 +125,7 @@
   /* 이름을 아직 안 적은 운동도 숫자가 있으면 백업에는 넣는다 */
   function fullExercises(log) {
     return log.exercises.map(function (ex) {
-      return { name: ex.name, rows: ex.rows.filter(function (r) { return r.kg || r.reps || r.sets; }).map(function (r) { var o = {}; if (r.kg) o.kg = r.kg; if (r.reps) o.reps = r.reps; if (r.sets) o.sets = r.sets; return o; }) };
+      return { name: ex.name, rows: ex.rows.filter(M.rowHasValue).map(M.rowValues) };
     }).filter(function (ex) { return ex.name || ex.rows.length; });
   }
   /* 백업 — 다른 기기 · 브라우저로 옮기거나 보관용 (가져오기는 같은 내용의 일지를 건너뛴다) */
@@ -170,13 +170,13 @@
     listLogs().forEach(function (log) { if (log.place && !seen[log.place]) { seen[log.place] = 1; out.push(log.place); } });
     return out;
   }
-  /* 그 운동을 가장 최근에 한 기록의 줄들 (운동명을 고르면 지난번 무게 · 횟수를 채워 주려고) */
+  /* 그 운동을 가장 최근에 한 기록의 줄들 (운동명을 고르면 지난번 무게 · 횟수 · 시간을 채워 주려고) */
   function lastRowsFor(name, exceptId) {
     var logs = listLogs();
     for (var i = 0; i < logs.length; i++) {
       if (logs[i].id === exceptId) continue;
       var exs = F.visibleExercises(logs[i]);
-      for (var j = 0; j < exs.length; j++) if (exs[j].name === name && exs[j].rows.length) return { date: logs[i].date, rows: exs[j].rows.map(function (r) { return { kg: r.kg, reps: r.reps, sets: r.sets }; }) };
+      for (var j = 0; j < exs.length; j++) if (exs[j].name === name && exs[j].rows.length) return { date: logs[i].date, rows: exs[j].rows.map(M.rowValues) };
     }
     return null;
   }
