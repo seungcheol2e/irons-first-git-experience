@@ -143,7 +143,7 @@ input[type=text],input[type=date],textarea{display:block;width:100%;min-height:4
 input[type=text]:focus,input[type=date]:focus,textarea:focus{background-color:var(--fld-on);border-color:rgba(var(--ar),.5);box-shadow:0 0 0 3px rgba(var(--ar),.14)}
 input::placeholder,textarea::placeholder{color:var(--ph);opacity:1}
 input:placeholder-shown{text-overflow:ellipsis}
-input[type=date]{min-width:0;font-variant-numeric:tabular-nums;text-align:left}
+input[type=date]{display:flex;align-items:center;height:44px;min-width:0;font-variant-numeric:tabular-nums;text-align:left}   /* 사파리: 높이를 min-height로만 주면 날짜 글자가 위로 붙는다 */
 input[type=date]::-webkit-date-and-time-value{text-align:left}
 textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
 /* 숫자 칸 + 단위 (60 kg · 10 회 · 5 세트) — 칸 전체가 눌리는 곳 */
@@ -264,7 +264,11 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
 .sheet-foot button{flex:1}
 .found{margin-top:var(--s2);padding:10px 12px;border-radius:var(--r-sm);background:rgba(var(--ar),.08);color:var(--ga-ink);font-size:var(--t-sub);font-weight:600;line-height:1.5}
 .found.bad{background:rgba(255,204,0,.16);color:#7A5200}
-.found small{display:block;font-weight:500;opacity:.9}
+.found ul{list-style:none;margin:6px 0 0;padding:0;max-height:168px;overflow-y:auto;overscroll-behavior:contain}
+.found li{display:flex;gap:10px;justify-content:space-between;align-items:baseline;padding:4px 0;color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.found li b{font-weight:600;min-width:0;overflow-wrap:anywhere}
+.found li span{flex:0 1 auto;max-width:62%;text-align:right;color:var(--ink2)}
+.found small{display:block;margin-top:4px;font-weight:500;opacity:.9}
 .menu{position:fixed;min-width:208px;max-width:calc(100vw - 24px);padding:6px;border-radius:var(--r-md);background:var(--lg-sheen),var(--lg-tint2);-webkit-backdrop-filter:blur(18px) saturate(180%) brightness(1.02);backdrop-filter:blur(18px) saturate(180%) brightness(1.02);
   box-shadow:var(--lg-in),var(--lg-out2);opacity:0;transform:scale(.96);transform-origin:var(--ox,100%) var(--oy,0%);transition:opacity .14s ease,transform .14s ease}
 .menu.on{opacity:1;transform:none}

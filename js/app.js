@@ -121,7 +121,7 @@
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     if (tab === 'history') renderHistory();
-    if (shot.stale && previewShown()) drawPreview();
+    if (previewShown() && (shot.stale || tab === 'preview')) drawPreview();   /* 사파리(WebKit)는 숨겼다가 다시 보인 캔버스를 비워 보일 때가 있다 → 미리보기를 열 때는 늘 다시 그린다 */
     root.scrollTo(0, 0);
   }
   function wide() { return !!(root.matchMedia && root.matchMedia('(min-width:980px)').matches); }
@@ -608,9 +608,11 @@
     function refresh() {
       result = P.parseAny(ta.value);
       var bNew = btn('imp-new'), bAdd = btn('imp-add'), lines = [], head = '';
+      var list = null;
       bNew.hidden = true; bAdd.disabled = true; bAdd.textContent = '넣기';
       if (result.kind === 'log') {
-        var l = result.log, d = F.dateParts(l.date), n = F.visibleExercises(l).length, bits = [];
+        var l = result.log, d = F.dateParts(l.date), exs = F.visibleExercises(l), n = exs.length, bits = [];
+        if (n) list = h('ul', {}, exs.map(function (ex) { return h('li', {}, [h('b', { text: ex.name }), h('span', { text: ex.rows.map(F.rowText).join(' / ') || '숫자 없음' })]); }));   /* 어떻게 읽었는지 넣기 전에 보여 준다 */
         if (d) bits.push(d.md + ' (' + d.dow + ')');
         if (F.duration(l.minutes)) bits.push(F.duration(l.minutes));
         if (l.title) bits.push('‘' + l.title + '’');
@@ -625,7 +627,11 @@
       (result.warnings || []).slice(0, 4).forEach(function (w) { lines.push(w); });
       found.hidden = !head; found.textContent = '';
       found.classList.toggle('bad', result.kind === 'none');
-      if (head) { found.appendChild(doc.createTextNode(head)); lines.forEach(function (w) { found.appendChild(h('small', { text: w })); }); }
+      if (head) {
+        found.appendChild(doc.createTextNode(head));
+        if (list) found.appendChild(list);
+        lines.forEach(function (w) { found.appendChild(h('small', { text: w })); });
+      }
     }
     function apply(asNew) {
       if (result.kind === 'backup') {
@@ -722,10 +728,11 @@
     $('btn-restore').addEventListener('click', function () { openImportSheet('restore'); });
 
     root.addEventListener('pagehide', onLeave); root.addEventListener('blur', markSeen);
-    doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'hidden') onLeave(); else onReturn(); });
-    root.addEventListener('pageshow', onReturn); root.addEventListener('focus', onReturn);
+    doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'hidden') onLeave(); else { onReturn(); schedulePreview(); } });   /* 다른 앱에 다녀오면 캔버스가 비워져 있을 수 있다 */
+    root.addEventListener('pageshow', function (e) { onReturn(); if (e.persisted) schedulePreview(); }); root.addEventListener('focus', onReturn);
     root.addEventListener('hashchange', onHashChange);
-    if (root.matchMedia) { var mq = root.matchMedia('(min-width:980px)'), re = function () { setTabQuiet(); }; if (mq.addEventListener) mq.addEventListener('change', re); else if (mq.addListener) mq.addListener(re); }
+    if (root.matchMedia) { var mq = root.matchMedia('(min-width:980px)'), re = function () { setTabQuiet(); schedulePreview(); };   /* 배치가 바뀔 때도 (위와 같은 까닭) */
+      if (mq.addEventListener) mq.addEventListener('change', re); else if (mq.addListener) mq.addListener(re); }
     S.onChange(function (what) { if (what === 'external') onExternal(); });
   }
   function setTabQuiet() { var y = root.scrollY; setTab(tab); root.scrollTo(0, y); }

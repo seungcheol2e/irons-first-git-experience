@@ -184,3 +184,72 @@ test('맥에서 온 풀어진 한글(NFD)은 합쳐서 담는다', () => {
   assert.notEqual(nfd, '벤치프레스');
   assert.equal(M.normalizeLog({ exercises: [{ name: nfd, rows: [] }] }).exercises[0].name, '벤치프레스');
 });
+
+test('빠른 입력 — Claude의 답을 통째로 복사해도 일지만 읽는다', () => {
+  const src = M.normalizeLog({ date: '2026-12-29', minutes: 75, title: '가슴 · 삼두', place: '동네 헬스장', exercises: [
+    { name: '벤치프레스', rows: [{ kg: 60, reps: 10, sets: 5 }] }, { name: '플랭크 1분', rows: [{ sets: 3 }] }, { name: '스쿼트', rows: [{ kg: 100, reps: 5, sets: 2 }, { kg: 120, reps: 3, sets: 3 }] }] });
+  const want = JSON.stringify(M.exportLog(src)), text = M.toText(src), url = 'https://example.github.io/app/#log=' + M.encodePayload({ log: M.exportLog(src), view: 'preview' });
+  const same = (t, why) => { const r = P.parseAny(t, { today: TODAY }); assert.equal(r.kind, 'log', why); assert.equal(JSON.stringify(M.exportLog(r.log)), want, why); };
+  same('```text\n' + text + '\n```\n\n[IRON LOG에서 열기](' + url + ') → **캡처해서 복사** → 인스타그램 스토리에 붙여넣기', '복사 단추 (마크다운)');
+  same(text + '\n\nIRON LOG에서 열기 → 캡처해서 복사 → 인스타그램 스토리에 붙여넣기', '화면에서 골라 복사 (링크 주소가 빠짐)');
+  same('오늘 일지예요!\n\n' + text + '\n\n앱 파일도 함께 만들었어요.\n100kg 넘긴 것 축하해요', '앞뒤에 다른 말');
+  same('```text\n' + text + '\n```\n\n[IRON LOG에서 열기](' + url.slice(0, -30) + ') → 캡처', '링크가 잘렸으면 글을 읽는다');
+  same('여기 ' + url + ' 이거야', '글 속의 링크');
+  same('```json\n' + JSON.stringify(M.exportLog(src)) + '\n```', '코드 상자 속 JSON');
+  assert.equal(P.parseAny(url.slice(0, -30)).kind, 'none');
+  // 느슨한 글에 링크 줄이 섞여도 운동이 되지 않는다
+  assert.deepEqual(ex(parse('벤치프레스 60 10 5\nhttps://example.com/x\n딥스 12 3')).map((e) => e.name), ['벤치프레스', '딥스']);
+});
+
+test('빠른 입력 — 쉼표로 이어 적은 운동을 가른다 (운동명 속 쉼표는 그대로)', () => {
+  const names = (t) => ex(parse(t)).map((e) => e.name + ' ' + e.rows.map((r) => [r.kg, r.reps, r.sets].filter((v) => v !== undefined).join('x')).join('/'));
+  assert.deepEqual(names('벤치프레스 60kg 10회 5세트, 딥스 12회 3세트, 풀업 10 3'), ['벤치프레스 60x10x5', '딥스 12x3', '풀업 10x3']);
+  assert.deepEqual(names('스쿼트 100 5 5 / 120 3 3, 레그 컬 40 12 3'), ['스쿼트 100x5x5/120x3x3', '레그 컬 40x12x3']);
+  assert.deepEqual(names('- 벤치 60 10 5, 딥스 12 3\n- 풀업 10 3'), ['벤치 60x10x5', '딥스 12x3', '풀업 10x3']);
+  assert.deepEqual(names('벤치프레스, 클로즈그립 60 10 5'), ['벤치프레스, 클로즈그립 60x10x5']);
+  assert.deepEqual(names('레그프레스 45도, 와이드 100 10 5').length, 1);
+  assert.deepEqual(names('데드리프트 100kg 5회, 5세트'), ['데드리프트 100x5x5']);
+  const r = parse('어제 1시간 15분, 벤치 60 10 5, 딥스 12 3');
+  assert.equal(r.log.date, '2026-12-28'); assert.equal(r.log.minutes, 75); assert.equal(r.log.exercises.length, 2);
+  const q = parse('2026년 12월 20일, 가슴 1시간\n벤치 60 10 5');
+  assert.equal(q.log.date, '2026-12-20'); assert.equal(q.log.title, '가슴'); assert.equal(q.log.minutes, 60);
+});
+
+test('빠른 입력 — 실제로 흔한 적기 (표)', () => {
+  const row = (r) => [r.kg !== undefined ? r.kg + 'kg' : '', r.reps !== undefined ? r.reps + '회' : '', r.sets !== undefined ? r.sets + '세트' : ''].filter(Boolean).join('×');
+  const read = (t) => { const o = M.exportLog(parse(t).log); return [o.date.slice(5), o.minutes || '', o.title || '', o.place || ''].join('|').replace(/^12-29\|\|\|$/, '') + ' ' + o.exercises.map((e) => `${e.name}: ${e.rows.map(row).join(' / ')}`.trim()).join(' ; '); };
+  const TABLE = [
+    /* 숫자가 붙은 이름 — 모르는 단위는 이름에 남긴다 */
+    ['플랭크 90초 3세트', '플랭크 90초: 3세트'], ['플랭크 3세트 60초', '플랭크 60초: 3세트'], ['플랭크 60초 x 3세트', '플랭크 60초: 3세트'], ['러닝 5km', '러닝 5km:'], ['러닝 10km 50분', '러닝 10km 50분:'],
+    ['인클라인 30도 덤벨프레스 22 12 4', '인클라인 30도 덤벨프레스: 22kg×12회×4세트'], ['T5 로우 40kg 10회 4세트', 'T5 로우: 40kg×10회×4세트'], ['머신2 40 10 4', '머신2: 40kg×10회×4세트'], ['시티드로우 7번 핀 12회 4세트', '시티드로우 7번 핀: 12회×4세트'],
+    ['21s 바벨컬 20 21 3', '21s 바벨컬: 20kg×21회×3세트'], ['풀업 (밴드) 10회 3세트', '풀업 (밴드): 10회×3세트'], ['1/2 스쿼트 60 10 5', '1/2 스쿼트: 60kg×10회×5세트'],
+    /* 순서 · 붙여 쓰기 · 말끝 */
+    ['벤치프레스60kg 10회 5세트', '벤치프레스: 60kg×10회×5세트'], ['60kg 벤치프레스 10회 5세트', '벤치프레스: 60kg×10회×5세트'], ['1.5kg 덤벨 레터럴 15 3', '덤벨 레터럴: 1.5kg×15회×3세트'], ['20회 5세트 스쿼트', '스쿼트: 20회×5세트'],
+    ['벤치 60kg로 10회씩 5세트 했어', '벤치: 60kg×10회×5세트'], ['벤치프레스 (60kg×10회×5세트)', '벤치프레스: 60kg×10회×5세트'], ['풀업 +10kg 8회 3세트', '풀업: 10kg×8회×3세트'], ['벤치프레스 1,000kg 1회', '벤치프레스: 1000kg×1회'],
+    ['스쿼트 5x5 100kg', '스쿼트: 100kg×5회×5세트'], ['bench press 3x10 @ 60kg', 'bench press: 60kg×10회×3세트'], ['레그 익스텐션: 45kg, 12회, 4세트', '레그 익스텐션: 45kg×12회×4세트'],
+    /* 세트마다 다른 무게 · 횟수 */
+    ['벤치 60/70/80kg 10회', '벤치: 60kg×10회 / 70kg×10회 / 80kg×10회'], ['벤치 60/70/80kg 10회 3세트', '벤치: 60kg×10회×1세트 / 70kg×10회×1세트 / 80kg×10회×1세트'],
+    ['벤치 80kg 10/8/6회', '벤치: 80kg×10회 / 80kg×8회 / 80kg×6회'], ['벤치 80kg 10, 8, 6회', '벤치: 80kg×10회 / 80kg×8회 / 80kg×6회'], ['벤치 60kg 10회 8회 6회', '벤치: 60kg×10회 / 60kg×8회 / 60kg×6회'], ['풀업 10/8/6', '풀업: 10회 / 8회 / 6회'],
+    ['벤치 60kg 10회, 70kg 8회, 80kg 5회', '벤치: 60kg×10회 / 70kg×8회 / 80kg×5회'], ['벤치 60x10, 70x8, 80x5', '벤치: 60kg×10회 / 70kg×8회 / 80kg×5회'], ['벤치\n60 10\n70 8\n80 5', '벤치: 60kg×10회 / 70kg×8회 / 80kg×5회'],
+    ['벤치\n1세트 60kg 10회\n2세트 70kg 8회\n3세트 80kg 5회', '벤치: 60kg×10회×1세트 / 70kg×8회×1세트 / 80kg×5회×1세트'], ['벤치\n1. 60kg 10회\n2. 70kg 8회', '벤치: 60kg×10회 / 70kg×8회'],
+    ['스쿼트 100kg 5회 2세트 / 10회 3세트', '스쿼트: 100kg×5회×2세트 / 10회×3세트'], ['스쿼트 100kg 5회 / 120kg 3회 2세트', '스쿼트: 100kg×5회 / 120kg×3회×2세트'], ['풀업\n12/10/8', '풀업: 12회 / 10회 / 8회'],
+    /* 한 줄에 운동 여럿 */
+    ['벤치 60 10 5 / 딥스 12 3 / 풀업 10 3', '벤치: 60kg×10회×5세트 ; 딥스: 12회×3세트 ; 풀업: 10회×3세트'], ['벤치 60kg 10회 5세트하고 딥스 12회 3세트했어', '벤치: 60kg×10회×5세트 ; 딥스: 12회×3세트'], ['벤치 60kg 10회 5세트, 70kg 8회 3세트, 딥스 12회 3세트', '벤치: 60kg×10회×5세트 / 70kg×8회×3세트 ; 딥스: 12회×3세트'],
+    /* 숫자 둘 — 보통 횟수 · 세트, 세트로 보기 어려우면 무게 · 횟수 */
+    ['크런치 50 3', '크런치: 50회×3세트'], ['벤치 60 10', '벤치: 60kg×10회'], ['덤벨컬 12.5 10', '덤벨컬: 12.5kg×10회'],
+    /* 날짜 · 시간 · 제목 · 위치 */
+    ['12/28 가슴 1시간 10분\n풀업 10 3', '12-28|70|가슴| 풀업: 10회×3세트'], ['12.28(월) 등\n풀업 10 3', '12-28||등| 풀업: 10회×3세트'], ['26.12.28 하체\n풀업 10 3', '12-28||하체| 풀업: 10회×3세트'], ['261228\n풀업 10 3', '12-28||| 풀업: 10회×3세트'],
+    ['동네헬스장에서 가슴 1시간\n풀업 10 3', '12-29|60|가슴|동네헬스장 풀업: 10회×3세트'], ['어제 집에서 운동했어\n푸시업 20 5', '12-28|||집 푸시업: 20회×5세트'], ['가슴 삼두\n동네 헬스장\n풀업 10 3', '12-29||가슴 삼두|동네 헬스장 풀업: 10회×3세트'],
+    ['가슴\n스포애니 강남점\n풀업 10 3', '12-29||가슴|스포애니 강남점 풀업: 10회×3세트'], ['가슴 찢어짐\n풀업 10 3', '12-29||가슴 찢어짐| 풀업: 10회×3세트'], ['유산소 30분\n풀업 10 3', '유산소 30분: ; 풀업: 10회×3세트'], ['#오운완 #헬스타그램\n풀업 10 3', '풀업: 10회×3세트']
+  ];
+  for (const [text, want] of TABLE) assert.equal(read(text).trim(), want, JSON.stringify(text));
+  /* 넘겨짚은 것 · 빠뜨린 것은 말해 준다 */
+  for (const [text, re] of [['벤치 60 10', /60 10 → 60kg 10회/], ['벤치 60kg 10회 5세트 힘들었음', /넣지 않았어요: 힘들었음/], ['벤치 60kg 8~12회 4세트', /남는 숫자/], ['벤치 135lb 10 5', /kg으로 바꿔/]]) assert.match(parse(text).warnings.join('\n'), re, text);
+  for (const text of ['벤치프레스 60kg 10회 5세트', '풀업 10 3', '벤치 60/70/80kg 10회', '플랭크 90초 3세트']) assert.deepEqual(parse(text).warnings, [], text);
+});
+
+test('빠른 입력 — 아주 긴 글을 붙여넣어도 멈추지 않는다', () => {
+  for (const t of ['벤치' + ' '.repeat(1e5) + '60 10 5', '1'.repeat(1e5), '```\n' + '\n'.repeat(1e5) + 'a', '벤치 60 10 5, '.repeat(1e4)]) {
+    const t0 = performance.now(); P.parseAny(t, { today: TODAY }); assert.ok(performance.now() - t0 < 1500);
+  }
+});

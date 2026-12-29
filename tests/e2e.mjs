@@ -125,6 +125,15 @@ async function mainFlow({ step, open }) {
     assert.ok(c.css > 250 && c.css <= c.width / 3 + 1, '미리보기는 화면에 맞게 줄어 보인다: ' + JSON.stringify(c));
     assert.equal(await a.page.isDisabled('#btn-capture'), false);
   });
+  await step('캔버스가 비워져도(사파리) 미리보기로 돌아오면 다시 그린다', async () => {
+    const ink = () => a.page.evaluate(() => { const c = document.getElementById('card-canvas'); return c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3]; });
+    const wipe = () => a.page.evaluate(() => { const c = document.getElementById('card-canvas'); c.getContext('2d').clearRect(0, 0, c.width, c.height); });
+    await wipe(); assert.equal(await ink(), 0);
+    await a.page.click('.tabbar [data-tab=history]'); await a.page.click('.tabbar [data-tab=preview]');
+    assert.equal(await ink(), 255);
+    await wipe(); await a.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));   // 다른 앱에 다녀온 뒤
+    await a.page.waitForFunction(() => { const c = document.getElementById('card-canvas'); return c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3] === 255; });
+  });
   await step('캡처 → 클립보드에 투명 배경 PNG (불투명도 100%)', async () => {
     const img = await capture(a.page), c = await canvasSize(a.page);
     assert.equal(img.width, c.width); assert.equal(img.height, c.height);
@@ -225,6 +234,7 @@ async function mainFlow({ step, open }) {
     await a.page.click('#btn-quick');
     await a.page.fill('.sheet textarea', '어제 · 50분\n등\n위치: 회사 헬스장\n풀업 10 5\n바벨 로우 60kg 10회 4세트\n스쿼트 100kg 5회 2세트 / 120kg 3회 3세트');
     await a.page.waitForFunction(() => /3종목을 찾았어요/.test(document.querySelector('.sheet .found')?.textContent || ''));
+    assert.deepEqual(await a.page.locator('.sheet .found li').allTextContents(), ['풀업10회 × 5세트', '바벨 로우60kg × 10회 × 4세트', '스쿼트100kg × 5회 × 2세트 / 120kg × 3회 × 3세트']);   // 어떻게 읽었는지 먼저 보여 준다
     await a.page.locator('.sheet .sheet-foot button.pri').click();
     await a.page.waitForSelector('.sheet', { state: 'detached' });
     assert.equal(await a.page.inputValue('#f-title'), '등');
@@ -232,6 +242,18 @@ async function mainFlow({ step, open }) {
     assert.equal(await a.page.locator('#ex-list .ex').count(), 3);
     assert.equal(await a.page.locator('#ex-list .ex').nth(2).locator('.row').count(), 2);
     assert.deepEqual(await a.page.locator('#ex-list .ex').first().locator('input[data-f]').evaluateAll((els) => els.map((e) => e.value)), ['풀업', '', '10', '5']);
+  });
+  await step('빠른 입력 — Claude의 답을 통째로 붙여넣어도 그 일지 그대로 열린다', async () => {
+    const reply = await a.page.evaluate(() => {
+      const l = IronModel.normalizeLog({ date: '2026-12-20', minutes: 80, title: '하체', place: '동네 헬스장', exercises: [{ name: '스쿼트', rows: [{ kg: 100, reps: 5, sets: 5 }] }, { name: '런지', rows: [{ reps: 12, sets: 3 }] }] });
+      return '```text\n' + IronModel.toText(l) + '\n```\n\n[IRON LOG에서 열기](https://example.github.io/x/#log=' + IronModel.encodePayload({ log: IronModel.exportLog(l) }) + ') → **캡처해서 복사** → 인스타그램 스토리에 붙여넣기';
+    });
+    await a.page.click('#btn-quick');
+    await a.page.fill('.sheet textarea', reply);
+    await a.page.waitForFunction(() => /2종목을 찾았어요/.test(document.querySelector('.sheet .found')?.textContent || ''));
+    await a.page.click('#imp-new');
+    await a.page.waitForSelector('.sheet', { state: 'detached' });
+    assert.deepEqual([await a.page.inputValue('#f-date'), await a.page.inputValue('#f-title'), await a.page.inputValue('#f-place'), await a.page.locator('#ex-list .ex').count()], ['2026-12-20', '하체', '동네 헬스장', 2]);
   });
   await a.ctx.close();
 
