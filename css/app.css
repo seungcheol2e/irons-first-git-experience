@@ -1,0 +1,325 @@
+/* IRON LOG — 🫧 리퀴드 글래스 (iOS 26 Liquid Glass를 본뜬 밝은 테마 · 무채색 + 포인트 색 하나)
+   층을 나눈다 — ① 바탕: 회백 → 쿨 그레이로 아주 옅게 내려가는 그라데이션 (화면에 고정)
+                ② 내용: 불투명한 흰 카드 (흐림 없이 또렷하게 · 테두리 없이 · 그림자는 아주 옅게 · 카드 안에 카드를 겹치지 않음)
+                ③ 유리: 떠 있는 것만 (머리 단추 묶음 · 탭 막대 · 메뉴 · 창 · 알림) = 반투명 + 뒤를 흐리고 채도를 올림 + 반사광 + 1px 빛 띠 + 넓고 옅은 그림자
+   포인트 색은 html[data-accent]로 고른다 (blue · green) — 색 토큰만 바뀌고 모양은 같다 */
+:root{
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;
+  --r-sm:12px;--r-md:16px;--r-lg:22px;--r-xl:26px;--r-pill:999px;
+  --t-large:26px;--t-title2:20px;--t-head:17px;--t-body:15px;--t-sub:13px;--t-tab:10.5px;
+  --font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Segoe UI","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+  /* 포인트 — 파랑 (기본) */
+  --ga:#0071E3;--ga-press:#0062C4;--ga-ink:#0066CC;--ar:0,113,227;
+  /* 무채색 */
+  --bg:#F3F4F7;--card:#fff;--ink:#1D1D1F;--ink2:#3A3A3C;--muted:#6E6E73;--hint:#7C7C80;--ph:#8A8A8E;
+  --line:rgba(60,60,67,.14);--fill:rgba(118,118,128,.12);--fill2:rgba(118,118,128,.2);--g3:#C7C7CC;
+  --press:rgba(255,255,255,.42);--fld-on:#fff;--segon:#fff;--veil:247,248,250;--lg-solid:#FBFBFD;
+  --danger:#D70015;--danger-bg:rgba(255,59,48,.11);
+  --bg-grad:radial-gradient(90% 55% at 100% 0%,rgba(var(--ar),.045),rgba(var(--ar),0) 70%),radial-gradient(85% 50% at 0% 100%,rgba(88,86,214,.035),rgba(88,86,214,0) 70%),
+    linear-gradient(#F8F9FB,#F2F3F7 52%,#EAECF1);
+  /* 유리 소재 (흐림 값은 변수로 넘기지 않고 쓰는 곳에 직접 적는다 — 사파리 18.2에서 변수로 준 -webkit-backdrop-filter가 안 먹는다는 보고가 있다) */
+  --lg-tint:linear-gradient(rgba(255,255,255,.6),rgba(236,238,244,.38) 48%,rgba(248,249,252,.48));--lg-tint2:linear-gradient(rgba(255,255,255,.78),rgba(248,248,252,.58));
+  --lg-sheen:linear-gradient(112deg,rgba(255,255,255,.28),rgba(255,255,255,0) 22%,rgba(255,255,255,0) 78%,rgba(255,255,255,.14));
+  --lg-in:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.5),inset 1px 0 0 rgba(255,255,255,.38),inset -1px 0 0 rgba(255,255,255,.38),
+    inset 0 8px 10px -6px rgba(255,255,255,.55),inset 0 -6px 10px -6px rgba(0,0,0,.045);
+  --lg-out:0 0 0 .5px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04),0 8px 20px -8px rgba(15,23,42,.14),0 22px 40px -24px rgba(15,23,42,.2);
+  --lg-out2:0 0 0 .5px rgba(0,0,0,.06),0 2px 6px -2px rgba(0,0,0,.06),0 20px 44px -18px rgba(0,0,0,.22);
+  --lg-rim:linear-gradient(rgba(255,255,255,.95),rgba(255,255,255,.2) 30%,rgba(255,255,255,0) 52%,rgba(255,255,255,.08) 74%,rgba(255,255,255,.6)),
+    linear-gradient(90deg,rgba(255,255,255,.7),rgba(255,255,255,0) 14%,rgba(255,255,255,0) 86%,rgba(255,255,255,.7));
+  --lg-drop:linear-gradient(rgba(255,255,255,.8),rgba(255,255,255,.48));
+  --lg-drop-sh:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(255,255,255,.6),inset 0 0 0 .5px rgba(255,255,255,.55),0 0 0 .5px rgba(0,0,0,.05),0 1px 3px rgba(0,0,0,.07),0 4px 12px -4px rgba(0,0,0,.12);
+  --tab-on:linear-gradient(rgba(255,255,255,.42),rgba(255,255,255,0) 62%),rgba(var(--ar),.11);--tab-on-sh:inset 0 1px 0 rgba(255,255,255,.75),inset 0 0 0 .5px rgba(var(--ar),.16);
+  --e1:0 0 0 .5px rgba(17,24,39,.03),0 1px 2px rgba(17,24,39,.04),0 6px 20px -10px rgba(17,24,39,.1);
+  --e2:0 8px 28px -10px rgba(0,0,0,.18),0 2px 6px -2px rgba(0,0,0,.06);
+  --e3:0 22px 50px -16px rgba(0,0,0,.26),0 6px 14px -6px rgba(0,0,0,.08);
+  color-scheme:only light;
+}
+html[data-accent=green]{--ga:#07835A;--ga-press:#03724F;--ga-ink:#047857;--ar:7,131,90}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background-color:#F6F7FA}
+html,body{margin:0}
+body{min-height:100vh;min-height:100dvh;background:transparent;color:var(--ink);font:400 var(--t-body)/1.45 var(--font);
+  -webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;overflow-wrap:anywhere}
+body::before{content:"";position:fixed;inset:-12vh 0;z-index:-1;background:var(--bg-grad),var(--bg);pointer-events:none}
+button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+button{cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none !important}
+.ic{width:20px;height:20px;flex:none;display:block;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+
+/* ── 틀 ── */
+#app{max-width:560px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right)) calc(104px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.pane{display:none}
+#app[data-tab=write] .pane-write,#app[data-tab=preview] .pane-preview,#app[data-tab=history] .pane-history{display:block}
+
+/* 머리 — 큰 막대 없이: 왼쪽 = 제목 / 오른쪽 = 단추들을 유리 알약 하나로 · 밑으로 지나가는 글은 위로 갈수록 흐려지며 사라짐 */
+.hdr{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:var(--s2);min-height:64px;margin:0 -16px;
+  padding:max(10px,env(safe-area-inset-top)) 16px 10px 20px}
+.hdr::before{content:"";position:absolute;inset:0 0 -16px;z-index:-1;pointer-events:none;
+  background:linear-gradient(rgba(var(--veil),.95),rgba(var(--veil),.86) calc(100% - 22px),rgba(var(--veil),0));-webkit-backdrop-filter:blur(10px) saturate(160%);backdrop-filter:blur(10px) saturate(160%);
+  -webkit-mask-image:linear-gradient(#000 calc(100% - 22px),transparent);mask-image:linear-gradient(#000 calc(100% - 22px),transparent)}
+.hdr-t{min-width:0;flex:1}
+.hdr h1{font-size:var(--t-large);font-weight:700;letter-spacing:-.025em;line-height:1.1}
+#hdr-sub{font-size:var(--t-sub);color:var(--muted);font-weight:500;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 유리 알약 (머리 단추 묶음 · 탭 막대) + 가장자리 1px 빛 띠 */
+.hgrp,.tabbar{position:relative;background:var(--lg-sheen),var(--lg-tint);-webkit-backdrop-filter:blur(12px) saturate(185%) brightness(1.04);backdrop-filter:blur(12px) saturate(185%) brightness(1.04);box-shadow:var(--lg-in),var(--lg-out)}
+.hgrp::after,.tabbar::after,.dock::after,.menu::after,.sheet::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+  background:var(--lg-rim);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.hgrp{display:flex;align-items:center;flex:none;height:40px;padding:0 3px;border-radius:var(--r-pill)}
+.hbtn{display:grid;place-items:center;width:38px;height:38px;padding:0;border:0;border-radius:var(--r-pill);background:transparent;color:var(--ink);transition:transform .15s ease}
+.hbtn:active{background:var(--lg-drop);box-shadow:var(--lg-drop-sh);transform:scale(.92)}
+.hsep{width:.5px;height:20px;margin:0 3px;background:var(--line)}
+/* 포인트 색 고르기 — 색 점 둘 (고른 쪽에 고리) */
+.swatch i{display:block;width:18px;height:18px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.35);transition:box-shadow .18s ease,transform .18s ease}
+.swatch[data-accent=blue]{--c:#0071E3}.swatch[data-accent=green]{--c:#07835A}
+.swatch[aria-pressed=true] i{transform:scale(.84);box-shadow:0 0 0 2px #fff,0 0 0 4px var(--c)}
+
+/* 탭 막대 — 화면 위에 살짝 떠 있는 맑은 유리 알약 · 고른 탭 = 옅은 포인트 색 유리 방울 */
+.tabbar{position:fixed;z-index:30;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(10px,calc(env(safe-area-inset-bottom) - 8px));
+  display:flex;max-width:420px;margin:0 auto;padding:var(--s1);border-radius:var(--r-pill)}
+.tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:50px;padding:5px 0 4px;border:0;border-radius:var(--r-pill);background:transparent;
+  color:var(--ink2);font-size:var(--t-tab);font-weight:600;letter-spacing:-.01em;transition:color .2s ease,background-color .2s ease}
+.tabbar button i{display:block;height:24px}
+.tabbar button .ic{width:24px;height:24px;stroke-width:1.6}
+.tabbar button.on{background:var(--tab-on);color:var(--ga-ink);box-shadow:var(--tab-on-sh)}
+.tabbar button.on .ic{stroke-width:1.9}
+.tabbar button:not(.on):active{background:var(--press)}
+
+/* ── 내용 ── */
+.card{background:var(--card);border-radius:var(--r-lg);box-shadow:var(--e1);padding:var(--s4)}
+.sec-head{display:flex;align-items:center;gap:var(--s2);min-height:34px;margin:var(--s5) 2px var(--s2) 6px}
+.sec-head h2{font-size:var(--t-title2);font-weight:700;letter-spacing:-.022em}
+.sec-head .count{flex:1;color:var(--hint);font-size:var(--t-body);font-weight:600;font-variant-numeric:tabular-nums}
+.hint,.empty,.banner{word-break:keep-all;text-wrap:balance}
+.hint{margin-top:var(--s3);color:var(--hint);font-size:var(--t-sub);line-height:1.5}
+.hint b{color:var(--ink2);font-weight:600}
+.center{text-align:center}
+.empty{margin:var(--s6) 0;color:var(--hint);font-size:var(--t-body);text-align:center;line-height:1.6}
+.banner{margin:0 0 var(--s3);padding:10px 14px;border-radius:var(--r-sm);background:rgba(255,204,0,.16);color:#7A5200;font-size:var(--t-sub);line-height:1.5}
+
+/* 단추 — 주 단추 = 포인트 색 알약 하나 · 보통 단추 = 옅은 회색 칠 + 검은 글자 */
+button.pri,.row2 button,.btn-add,.sheet-foot button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 18px;border:0;border-radius:var(--r-pill);
+  background:var(--fill);color:var(--ink);font-size:var(--t-body);font-weight:600;letter-spacing:-.01em;transition:background-color .15s ease,transform .12s ease}
+.row2 button:active,.sheet-foot button:not(.pri):active{background:var(--fill2)}
+button.pri{background:var(--ga);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 1px 2px rgba(0,0,0,.1)}
+button.pri:active{background:var(--ga-press)}
+button.pri.big{width:100%;min-height:52px;margin-top:var(--s3);font-size:var(--t-head);
+  background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,0) 55%),var(--ga);box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 1px 2px rgba(var(--ar),.2),0 6px 14px -8px rgba(var(--ar),.55)}
+button.pri.big:active{background:var(--ga-press);transform:scale(.985)}
+button:disabled,button.pri:disabled{background:var(--fill);color:var(--hint);box-shadow:none;cursor:default}
+button.danger{background:var(--danger-bg);color:var(--danger)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);margin-top:var(--s2)}
+button.pri.big span{display:flex;align-items:center;gap:6px}
+button.pri.big .ok,button.pri.big.done .go{display:none}
+button.pri.big.done .ok{display:flex}
+.btn-add{width:100%;min-height:48px;margin-top:var(--s3);background:rgba(var(--ar),.09);color:var(--ga-ink)}
+.btn-add:active{background:rgba(var(--ar),.16)}
+.chip{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 13px;border:0;border-radius:var(--r-pill);background:var(--lg-drop);box-shadow:var(--lg-drop-sh);
+  color:var(--ink);font-size:14px;font-weight:600;white-space:nowrap}
+.chip .ic{width:16px;height:16px;stroke-width:2}
+.chip:active{transform:scale(.96)}
+.ibtn{display:grid;place-items:center;flex:none;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--hint)}
+.ibtn:active{background:var(--fill)}
+button:focus-visible,.seg button:focus-visible,.chip:focus-visible{outline:0;box-shadow:0 0 0 3px rgba(var(--ar),.3)}
+button.pri:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4.5px rgba(var(--ar),.55)}
+
+/* 구분 단추 = iOS 분할 컨트롤 (회색 알약 안의 흰 알약) */
+.seg{display:flex;padding:3px;gap:2px;border-radius:var(--r-pill);background:var(--fill)}
+.seg button{flex:1;min-height:32px;padding:0 12px;border:0;border-radius:var(--r-pill);background:transparent;color:var(--ink);font-size:14px;font-weight:600;white-space:nowrap}
+.seg button.on{background:var(--segon);font-weight:700;box-shadow:0 3px 8px rgba(0,0,0,.12),0 1px 1px rgba(0,0,0,.04)}
+
+/* ── 입력 — 테두리 없이 옅은 회색 칠 (누르면 흰 바탕 + 가는 포인트 색 테) · 글자는 16px 이상 (아이폰이 화면을 키우지 않게) ── */
+.fld{display:block;min-width:0}
+.fld+.fld,.frow+.fld{margin-top:var(--s3)}
+.lbl{display:block;margin:0 0 6px 2px;color:var(--muted);font-size:var(--t-sub);font-weight:600;letter-spacing:-.005em}
+.lbl em{font-style:normal;font-weight:500;color:var(--hint);margin-left:2px}
+.frow{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:var(--s3)}
+.frow .fld{margin-top:0}
+.frow+.frow{margin-top:var(--s3)}
+input[type=text],input[type=date],textarea{display:block;width:100%;min-height:44px;margin:0;padding:0 12px;border:1px solid transparent;border-radius:var(--r-sm);background-color:var(--fill);
+  color:var(--ink);font-size:16px;line-height:1.3;outline:0;-webkit-appearance:none;appearance:none;transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease}
+input[type=text]:focus,input[type=date]:focus,textarea:focus{background-color:var(--fld-on);border-color:rgba(var(--ar),.5);box-shadow:0 0 0 3px rgba(var(--ar),.14)}
+input::placeholder,textarea::placeholder{color:var(--ph);opacity:1}
+input:placeholder-shown{text-overflow:ellipsis}
+input[type=date]{min-width:0;font-variant-numeric:tabular-nums;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
+/* 숫자 칸 + 단위 (60 kg · 10 회 · 5 세트) — 칸 전체가 눌리는 곳 */
+.num{display:flex;align-items:center;min-width:0;min-height:44px;padding:0 10px 0 4px;border:1px solid transparent;border-radius:var(--r-sm);background:var(--fill);cursor:text;
+  transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease}
+.num:focus-within{background:var(--fld-on);border-color:rgba(var(--ar),.5);box-shadow:0 0 0 3px rgba(var(--ar),.14)}
+.num input[type=text]{flex:1;width:0;min-width:0;min-height:42px;padding:0 4px 0 6px;border:0;border-radius:0;background:transparent;box-shadow:none;
+  text-align:right;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.num input[type=text]:focus{background:transparent;box-shadow:none}
+.num span{flex:none;color:var(--muted);font-size:var(--t-sub);font-weight:500}
+.dur{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+
+/* 골라 쓰기 — 운동명 · 위치 칸에 들어가면 그 아래에 써 본 것들이 칩으로 한 줄 (옆으로 밀어 본다) */
+.sug{display:flex;gap:6px;margin:6px -16px 2px;padding:2px 16px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 24px),transparent)}
+.ex .sug{margin:4px -12px 6px -14px;padding:2px 14px}
+.sug::-webkit-scrollbar{display:none}
+.sug button{flex:none;height:34px;padding:0 13px;border:0;border-radius:var(--r-pill);background:rgba(var(--ar),.09);color:var(--ga-ink);font-size:14px;font-weight:600;white-space:nowrap}
+.sug button:active{background:rgba(var(--ar),.18)}
+
+/* 운동 카드 — 카드가 곧 쓰는 칸 (쓰는 중엔 카드 둘레만 옅은 포인트 색) */
+.ex-list{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s3)}   /* minmax(0,…) — 옆으로 긴 칩 줄이 카드와 화면을 넓히지 않게 */
+.ex{padding:12px 12px 10px 14px;transition:box-shadow .2s ease}
+.ex:focus-within{box-shadow:0 0 0 1px rgba(var(--ar),.34),0 0 0 4px rgba(var(--ar),.1),var(--e1)}
+.ex-top{display:flex;align-items:center;gap:var(--s2)}
+.ex-no{flex:none;min-width:20px;color:var(--ga-ink);font-size:var(--t-sub);font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.ex input.ex-name{flex:1;min-width:0;min-height:40px;padding:0 2px;border:0;border-radius:0;background:transparent;box-shadow:none;font-size:var(--t-head);font-weight:600;letter-spacing:-.015em}
+.ex input.ex-name:focus{background:transparent;box-shadow:none}
+.rows{display:grid;gap:6px;margin-top:4px}
+.row{display:grid;grid-template-columns:minmax(0,1.12fr) auto minmax(0,1fr) auto minmax(0,1fr) auto;align-items:center;gap:5px}
+.row .x{color:var(--g3);font-size:14px;font-weight:600}
+.row .ibtn{width:32px;height:32px;margin-right:-6px}
+.row.solo .ibtn{display:none}
+.ex-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);min-height:36px;margin-top:2px}
+.link{padding:6px 2px;border:0;border-radius:8px;background:transparent;color:var(--ga-ink);font-size:var(--t-sub);font-weight:600}
+.link:active{opacity:.6}
+.last{color:var(--hint);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ── 미리보기 — 카드 이미지가 놓이는 자리 (투명 무늬 · 사진 흉내 바탕) ── */
+.stage{position:relative;display:grid;place-items:center;min-height:220px;padding:14px;border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--e1);
+  background:repeating-conic-gradient(#E4E5EA 0 25%,#F6F6F8 0 50%) 0 0/20px 20px}
+.stage[data-bg=light]{background:radial-gradient(70% 55% at 18% 12%,#FFD9A8 0,transparent 70%),radial-gradient(60% 55% at 88% 28%,#A9D6FF 0,transparent 70%),
+  radial-gradient(80% 60% at 50% 100%,#C8EEC0 0,transparent 70%),linear-gradient(#F4EFE9,#DDE6EE)}
+.stage[data-bg=dark]{background:radial-gradient(70% 55% at 18% 10%,#7A3B1E 0,transparent 70%),radial-gradient(60% 55% at 92% 32%,#1E3F7A 0,transparent 70%),
+  radial-gradient(80% 60% at 45% 100%,#3A3A3C 0,transparent 70%),linear-gradient(#17181C,#0B0C0E)}
+.stage canvas{display:block;max-width:100%;height:auto}
+.stage.is-empty canvas{display:none}
+.stage-empty{display:none;padding:0 var(--s4);color:var(--muted);font-size:var(--t-body);text-align:center}
+.stage.is-empty .stage-empty{display:block}
+.stage.is-empty{background:var(--card)}
+.ctl{margin-top:var(--s3);padding:4px var(--s4)}
+.ctl-more{margin-top:var(--s4)}
+.ctl-row{display:flex;align-items:center;gap:var(--s3);min-height:52px}
+.ctl-row+.ctl-row{border-top:.5px solid var(--line)}
+.ctl-row .lbl{flex:none;min-width:74px;margin:0;color:var(--ink);font-size:var(--t-body);font-weight:500}
+.ctl-row .seg{flex:1;min-width:0}
+.ctl-row .seg button{padding:0 6px}
+.ctl-row output{flex:none;min-width:46px;text-align:right;color:var(--ink2);font-size:var(--t-body);font-weight:600;font-variant-numeric:tabular-nums}
+
+/* 캡처 판 — 유리 한 장 위에 불투명도 막대 + 캡처 단추. 카드가 길어도 탭 막대 위에 떠 있어서, 스크롤하지 않고 바로 조절하고 복사한다 */
+.dock{position:sticky;z-index:10;bottom:calc(max(10px,env(safe-area-inset-bottom) - 8px) + 67px);margin-top:var(--s3);padding:2px 10px 10px;border-radius:32px;
+  background:var(--lg-sheen),var(--lg-tint2);-webkit-backdrop-filter:blur(18px) saturate(180%) brightness(1.02);backdrop-filter:blur(18px) saturate(180%) brightness(1.02);box-shadow:var(--lg-in),var(--lg-out)}
+.dock .ctl-row{padding:0 8px}
+.dock button.pri.big{margin-top:0}
+.dock+.row2{margin-top:var(--s3)}
+
+/* 막대 슬라이더 — 회색 홈 + 포인트 색으로 찬 만큼 + 흰 손잡이 (--p = 찬 비율) */
+.slider{--p:100%;flex:1;min-width:0;height:36px;margin:0;padding:0;background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer;touch-action:pan-y}
+.slider:focus{outline:0}
+.slider::-webkit-slider-runnable-track{height:6px;border-radius:var(--r-pill);background:linear-gradient(90deg,var(--ga) var(--p),var(--fill2) var(--p))}
+.slider::-moz-range-track{height:6px;border-radius:var(--r-pill);background:var(--fill2)}
+.slider::-moz-range-progress{height:6px;border-radius:var(--r-pill);background:var(--ga)}
+.slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:28px;height:28px;margin-top:-11px;border:0;border-radius:50%;background:#fff;
+  box-shadow:0 0 0 .5px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.1),0 4px 10px -2px rgba(0,0,0,.22);transition:transform .12s ease}
+.slider::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 .5px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.1),0 4px 10px -2px rgba(0,0,0,.22)}
+.slider:active::-webkit-slider-thumb{transform:scale(1.08)}
+.slider:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px rgba(var(--ar),.3),0 1px 2px rgba(0,0,0,.1),0 4px 10px -2px rgba(0,0,0,.22)}
+.slider:focus-visible::-moz-range-thumb{box-shadow:0 0 0 4px rgba(var(--ar),.3),0 1px 2px rgba(0,0,0,.1),0 4px 10px -2px rgba(0,0,0,.22)}
+
+/* ── 기록 — 흰 카드 하나 안의 목록 (구분선은 글 시작에 맞춰 안으로) ── */
+.list{padding:0;overflow:hidden}
+.list:empty{display:none}
+.item{position:relative;display:flex;align-items:center}
+.grp{margin:var(--s4) 0 var(--s2) 8px;color:var(--muted);font-size:var(--t-sub);font-weight:600;font-variant-numeric:tabular-nums}
+.grp:first-child{margin-top:0}
+.item+.item::before{content:"";position:absolute;top:0;left:68px;right:0;height:.5px;background:var(--line)}
+.item-main{flex:1;min-width:0;display:flex;align-items:center;gap:var(--s3);padding:12px 0 12px 16px;border:0;background:transparent;text-align:left}
+.item-main:active{background:rgba(118,118,128,.1)}
+.item.on .i-date b{color:var(--ga-ink)}
+.i-date{flex:none;width:40px;white-space:nowrap;text-align:center;font-variant-numeric:tabular-nums;line-height:1.15}
+.i-date b{display:block;font-size:var(--t-head);font-weight:700;letter-spacing:-.02em}
+.i-date small{display:block;margin-top:2px;color:var(--hint);font-size:11.5px;font-weight:600}
+.i-body{min-width:0;flex:1}
+.i-body b{display:block;font-size:var(--t-body);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.i-body small{display:block;margin-top:1px;color:var(--muted);font-size:var(--t-sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .ibtn{width:44px;height:44px;margin-right:4px}
+
+/* ── 떠 있는 것 — 창(시트) · 메뉴 = 젖빛 유리 · 알림 = 진한 유리 알약 ── */
+#layer{position:relative;z-index:50}
+.back{position:fixed;inset:0;background:rgba(10,14,25,.28);opacity:0;transition:opacity .22s ease}
+.back.on{opacity:1}
+.sheet{position:fixed;left:0;right:0;bottom:0;display:flex;flex-direction:column;max-width:560px;max-height:calc(100dvh - 40px - env(safe-area-inset-top));margin:0 auto;
+  border-radius:var(--r-xl) var(--r-xl) 0 0;background:var(--lg-sheen),linear-gradient(rgba(255,255,255,.9),rgba(248,248,252,.82));-webkit-backdrop-filter:blur(18px) saturate(180%) brightness(1.02);backdrop-filter:blur(18px) saturate(180%) brightness(1.02);
+  box-shadow:var(--lg-in),var(--e3);transform:translateY(102%);transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.sheet.on{transform:none}
+.sheet-head{display:flex;align-items:center;gap:var(--s2);padding:14px 12px 6px 20px}
+.sheet-head h3{flex:1;font-size:var(--t-head);font-weight:700;letter-spacing:-.02em}
+.sheet-close{width:32px;height:32px;background:var(--fill);color:var(--ink2)}
+.sheet-close .ic{width:16px;height:16px;stroke-width:2.4}
+.sheet-body{padding:6px 20px 8px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.sheet-body p{color:var(--ink2);font-size:var(--t-body);line-height:1.55}
+.sheet-body p+p,.sheet-body p+textarea,.sheet-body textarea+p{margin-top:var(--s2)}
+.sheet-body p.sub{color:var(--muted);font-size:var(--t-sub)}
+.sheet-body pre{margin:var(--s2) 0 0;padding:10px 12px;border-radius:var(--r-sm);background:var(--fill);color:var(--ink2);font:500 13px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap}
+.sheet-body .shot{display:grid;place-items:center;margin-top:var(--s2);padding:12px;border-radius:var(--r-md);background:repeating-conic-gradient(#E4E5EA 0 25%,#F6F6F8 0 50%) 0 0/20px 20px}
+.sheet-body .shot img{display:block;max-width:100%;max-height:52vh;height:auto;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+.sheet-foot{display:flex;gap:var(--s2);padding:10px 20px calc(14px + env(safe-area-inset-bottom))}
+.sheet-foot button{flex:1}
+.found{margin-top:var(--s2);padding:10px 12px;border-radius:var(--r-sm);background:rgba(var(--ar),.08);color:var(--ga-ink);font-size:var(--t-sub);font-weight:600;line-height:1.5}
+.found.bad{background:rgba(255,204,0,.16);color:#7A5200}
+.found small{display:block;font-weight:500;opacity:.9}
+.menu{position:fixed;min-width:208px;max-width:calc(100vw - 24px);padding:6px;border-radius:var(--r-md);background:var(--lg-sheen),var(--lg-tint2);-webkit-backdrop-filter:blur(18px) saturate(180%) brightness(1.02);backdrop-filter:blur(18px) saturate(180%) brightness(1.02);
+  box-shadow:var(--lg-in),var(--lg-out2);opacity:0;transform:scale(.96);transform-origin:var(--ox,100%) var(--oy,0%);transition:opacity .14s ease,transform .14s ease}
+.menu.on{opacity:1;transform:none}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--ink);font-size:var(--t-body);font-weight:500;text-align:left}
+.menu button:active{background:rgba(var(--ar),.12)}
+.menu button .ic{width:19px;height:19px;color:var(--ink2)}
+.menu button.danger{color:var(--danger);background:transparent}
+.menu button.danger .ic{color:var(--danger)}
+.menu button:disabled{background:transparent;color:var(--g3)}
+.menu button:disabled .ic{color:var(--g3)}
+.menu hr{height:.5px;margin:4px 8px;border:0;background:var(--line)}
+.toast{position:fixed;z-index:70;left:50%;top:calc(76px + env(safe-area-inset-top));width:max-content;max-width:calc(100vw - 32px);word-break:keep-all;text-wrap:balance;padding:11px 18px;border-radius:var(--r-pill);
+  background:linear-gradient(rgba(72,72,76,.68),rgba(28,28,30,.78));color:#fff;font-size:14px;font-weight:600;line-height:1.35;text-align:center;
+  -webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 .5px rgba(255,255,255,.1),0 10px 30px -10px rgba(0,0,0,.35);
+  opacity:0;transform:translate(-50%,-10px);transition:opacity .2s ease,transform .2s ease;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* (알림은 위에 띄운다 — 아래는 캡처 판 · 탭 막대 · 자판이 가린다) */
+
+/* ── 넓은 화면 — 왼쪽 = 작성 / 기록 · 오른쪽 = 늘 보이는 미리보기 · 탭 막대는 위 가운데로 ── */
+@media (min-width:980px){
+  #app{max-width:1080px;padding-bottom:48px}
+  .hdr{min-height:76px}
+  .main{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:var(--s6);align-items:start}
+  .pane-preview{display:block !important;position:sticky;top:84px;grid-column:2;grid-row:1}
+  .pane-write,.pane-history{grid-column:1;grid-row:1}
+  #app[data-tab=preview] .pane-write{display:block}
+  .tabbar{top:13px;bottom:auto;left:50%;right:auto;width:232px;margin:0;transform:translateX(-50%)}
+  .tabbar button{flex-direction:row;gap:6px;min-height:42px;font-size:14px}
+  .tabbar button i{height:20px}.tabbar button .ic{width:20px;height:20px}
+  .tabbar button[data-tab=preview]{display:none}
+  .hdr::before{position:fixed;inset:0 0 auto;height:92px}
+  .stage canvas{max-height:max(340px,calc(100vh - 452px));object-fit:contain}   /* 긴 카드는 잘리지 않고 통째로 줄어 보인다 */
+  .dock{position:relative;bottom:auto}
+  .sheet{bottom:auto;top:50%;border-radius:var(--r-xl);transform:translateY(-46%) scale(.98);opacity:0;transition:transform .2s ease,opacity .2s ease;max-height:calc(100vh - 80px)}
+  .sheet.on{transform:translateY(-50%);opacity:1}
+  .toast{top:auto;bottom:32px;transform:translate(-50%,10px)}
+}
+@media (max-width:979px) and (max-height:480px){.dock{position:relative;bottom:auto}}   /* 낮은 화면(가로로 눕힌 휴대전화)에서는 띄우지 않는다 */
+@media (max-width:359px){
+  .ctl-row .lbl{min-width:60px}.row{gap:3px}.num{padding-right:7px}
+  input[type=date]::-webkit-calendar-picker-indicator{display:none}   /* 날짜 끝이 아이콘에 가리지 않게 (눌러도 달력은 그대로 열린다) */
+}
+@media (hover:hover){
+  .hbtn:hover{background:var(--press)}.ibtn:hover{background:var(--fill)}.row2 button:hover,.sheet-foot button:not(.pri):hover{background:var(--fill2)}
+  .item-main:hover{background:rgba(118,118,128,.06)}.menu button:not(:disabled):hover{background:rgba(var(--ar),.1)}.tabbar button:not(.on):hover{background:var(--press)}
+  .btn-add:hover{background:rgba(var(--ar),.14)}button.pri:not(:disabled):hover{filter:brightness(1.05)}.link:hover{text-decoration:underline}
+}
+/* 흐림을 못 쓰는 브라우저 · '투명도 줄이기' — 유리를 불투명한 면으로 */
+@supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+  .hgrp,.tabbar,.dock,.menu,.sheet{background:var(--lg-solid)}.hdr::before{background:linear-gradient(rgba(var(--veil),.98),rgba(var(--veil),.9) 58%,rgba(var(--veil),0))}
+  .toast{background:rgba(44,44,46,.96)}
+}
+@media (prefers-reduced-transparency:reduce){
+  .hgrp,.tabbar,.dock,.menu,.sheet{background:var(--lg-solid);-webkit-backdrop-filter:none;backdrop-filter:none}
+  .toast{background:rgba(44,44,46,.98);-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms !important;animation-duration:.01ms !important}}

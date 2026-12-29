@@ -1,0 +1,139 @@
+---
+name: iron-log
+description: "Turns a weight-training session into the user's fixed IRON LOG workout journal: date, duration, place, then each exercise with weight (left out when none was used), reps and sets. Returns the canonical log text, a link that opens the IRON LOG web app pre-filled (its capture button copies the card image for Instagram), and a self-contained HTML copy of the app with the log inside. Use whenever the user reports what they lifted or asks for a workout log, in Korean or English, even if this skill is not named and the message is only a list of exercises. Triggers include: 운동일지, 운동 기록, 웨이트 트레이닝 일지, 오늘 운동, 오운완, 헬스 기록, 인스타 운동 카드, '벤치프레스 60kg 10회 5세트, 풀업 10회 3세트', workout log, gym log, lifting log, 'bench press 60kg 10 reps 5 sets'. The layout is fixed, so always run the bundled script instead of formatting by hand. Do not use for training-program design, exercise form advice, or diet and nutrition questions."
+compatibility: "Requires Python 3.8+ (standard library only) and a place to write files. Runs offline: no network access or package installation. Works in claude.ai with code execution and file creation turned on, in Claude Code, and in the Claude API code execution container."
+metadata:
+  version: "1.0.0"
+---
+
+# IRON LOG — 운동일지
+
+The user keeps a weight-training journal in the IRON LOG web app. This skill makes the journal entry for a
+session **in exactly the app's format**, so every entry looks the same no matter who wrote it.
+The format is fixed by the script — never lay it out by hand when the script can run.
+
+Script paths below are relative to this skill's directory (the folder that contains this SKILL.md).
+
+## Steps
+
+1. **Read the session from the user's message** into the JSON below. Record only what the user said.
+2. **Write the JSON to a file** (Korean text breaks easily when quoted on a command line), then run:
+
+   ```bash
+   python3 scripts/make_log.py --in /tmp/iron-log-input.json
+   ```
+
+3. **Reply using the reply format below**, copying the `[일지]` block and the link exactly as printed.
+4. If the script printed an `[앱 파일]` path, share that HTML file with whatever file-presenting tool is
+   available. It is the app itself with this log already inside.
+
+If the script exits with `입력 오류`, the message names the field to fix. Fix the JSON and run it again.
+
+## Input JSON
+
+```json
+{
+  "date": "오늘",
+  "minutes": 75,
+  "title": "가슴 · 삼두",
+  "place": "동네 헬스장",
+  "exercises": [
+    {"name": "벤치프레스", "rows": [{"kg": 60, "reps": 10, "sets": 5}]},
+    {"name": "스쿼트", "rows": [{"kg": 100, "reps": 5, "sets": 2}, {"kg": 120, "reps": 3, "sets": 3}]},
+    {"name": "딥스", "rows": [{"reps": 12, "sets": 3}]}
+  ]
+}
+```
+
+| Field | Rule |
+| --- | --- |
+| `date` | `"YYYY-MM-DD"`, or `"오늘"` / `"어제"` / `"그제"` (the script resolves these in Korea time). Leave it out when the user gave no date: it means today. For "지난 금요일" or "12월 20일", work out the full date yourself. |
+| `minutes` | Workout duration in minutes ("1시간 15분" is 75). Leave it out if the user did not say. |
+| `title` | Optional short label, only if the user named the session or body parts ("가슴 삼두 했어" gives "가슴 · 삼두"). Never invent one. |
+| `place` | Optional, where the user trained ("스포애니 강남점에서 했어"). Only when the user says it in this message or asks to reuse an earlier one. Never infer it: the card is meant for posting, and a place is personal. |
+| `name` | The exercise as the user called it, in the user's language. Keep the same spelling the user used before in this conversation. |
+| `kg` | Weight per rep in kilograms. **Leave it out when the user gave no weight** (bodyweight work): the journal then shows only reps and sets. For pounds use `"lb"` instead and the script converts. |
+| `reps`, `sets` | Whole numbers. Leave out whichever the user did not give. Never guess a number. |
+| `rows` | One row per distinct weight and reps combination. Sets done at different weights become several rows of the same exercise. |
+
+Reading the numbers:
+
+- With units, follow the units: "60kg 10회 5세트", "10개씩 5세트", "5세트 10회" all mean what they say.
+- Without units the app's order always applies: **weight, reps, sets**. Three numbers are weight, reps, sets
+  ("스쿼트 100 5 5" is 100kg, 5 reps, 5 sets). Two numbers are reps, sets ("풀업 10 3" and "풀업 10x3" are
+  10 reps, 3 sets). Keep this order even where `AxB` is written, so the skill and the app's own quick input
+  always agree. If that reading looks unlikely (3 reps for 12 sets), keep it and add one line asking the user
+  to confirm.
+- Holds and cardio have no reps: put the time or distance in the name ("플랭크 1분" with `sets` 3,
+  "러닝 5km" with no rows).
+- Something the user did not say is simply absent. Do not ask follow-up questions unless no exercise can be
+  identified at all.
+
+## Reply format
+
+Reply in the user's language (Korean unless they write in another language). Keep it this short:
+
+````markdown
+```text
+WORKOUT LOG
+2026.12.29 (화) · 1시간 15분
+가슴 · 삼두
+위치: 동네 헬스장
+
+1. 벤치프레스 — 60kg × 10회 × 5세트
+2. 딥스 — 12회 × 3세트
+
+2종목 · 8세트 · 볼륨 3,000kg
+```
+
+[IRON LOG에서 열기](https://…#log=…) → **캡처해서 복사** → 인스타그램 스토리에 붙여넣기
+````
+
+- The code block is the script's `[일지]` output, character for character. Do not translate, reorder,
+  re-space or "improve" it, and do not add emoji.
+- The link is the script's `[앱에서 열기]` output, complete and unshortened. It opens the app with the card
+  filled in and saved to the user's history. On a phone this is the dependable way to copy the card image.
+- Mention the HTML file in one short line only when one was created. Its capture button can be blocked inside
+  a preview pane. The app then shows the image to long-press instead.
+- If the user says the link shows a 404 page, the app's site is not published yet. They turn it on once in the
+  GitHub repository (Settings → Pages → Deploy from a branch). Until then they can open the HTML file, or paste
+  the text into the app's **빠른 입력**.
+- Add script notices (`[알림]`, printed on stderr) as one short line each, for example a pounds conversion.
+- Nothing else: no coaching, no summary of what was done, no praise unless the user asks.
+
+## Options
+
+Pass these **only when the user asks for them in this conversation**. They change the settings saved in the
+user's app, so leaving them out keeps the user's own choices.
+
+| User says | Flag |
+| --- | --- |
+| 초록색 / green, 파란색 / blue | `--accent green` or `--accent blue` |
+| 어두운 카드 / dark card, 밝은 카드 | `--tone dark` or `--tone light` |
+| 불투명도 60% / 반투명하게 | `--opacity 60` (0 to 100) |
+| 글자까지 투명하게 / 카드 면만 | `--mode all` or `--mode bg` |
+
+Other flags: `--out-dir DIR` (where the HTML goes), `--no-html` (text and link only), `--today YYYY-MM-DD`
+and `--utc-offset HOURS` (if the user is not in Korea), `--format json`. See `python3 scripts/make_log.py --help`.
+
+## Changing an entry
+
+When the user corrects something ("벤치 62.5로 바꿔줘", "스쿼트 한 세트 더 했어"), edit the same JSON and run
+the script again. Show the full new entry in the same reply format. Each link is a complete entry on its own.
+
+## When the script cannot run
+
+Without code execution, write the text by hand following `references/format.md` exactly (it defines every
+character of the layout, with worked examples). Give the text in a code block and tell the user to paste it
+into the app's **빠른 입력**, which reads this text back into the same entry. Do not make up a link: the link
+can only come from the script.
+
+## Notes
+
+- The script uses no network and installs nothing. The app file it writes is complete on its own (no fonts,
+  images or scripts are loaded from elsewhere), so it also opens offline.
+- Files go to `--out-dir`, else the environment's output folder, else the current folder. Never write inside
+  this skill's folder.
+- The same input always gives the same output, so running the script again is safe.
+- `references/format.md` has the full schema, the limits (for example 40 exercises, 12 rows each) and the
+  text layout rules. Read it when a case is not covered above.
