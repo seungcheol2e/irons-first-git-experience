@@ -442,7 +442,7 @@
     var shareBtn = { label: '공유 · 저장', icon: 'share', kind: 'pri', onClick: function () {
       var file = blobRef && C.toFile(blobRef, name);
       if (file && C.canShareFile(file)) C.shareFile(file).catch(function (e) { if (e.reason !== 'cancelled') U.toast('공유를 열지 못했어요'); });
-      else if (blobRef && C.download(blobRef, name)) U.toast('파일로 저장했어요 (막혀 있으면 이미지를 길게 눌러 주세요)', 3400);
+      else if (blobRef && C.download(blobRef, name)) U.toast('저장을 시작했어요 · 안 되면 이미지를 길게 눌러 주세요', 3400);
       else U.toast('저장하지 못했어요 · 이미지를 길게 눌러 주세요');
     } };
     var again = { label: '다시 복사', icon: 'copy', onClick: function () {
@@ -459,7 +459,7 @@
     var foot = [{ label: '복사', icon: 'copy', kind: 'pri', onClick: function () { ta.focus(); ta.select(); C.copyText(text).then(function () { U.toast('복사했어요'); }, function () { U.toast('길게 눌러 복사해 주세요'); }); } }];
     if (file) foot.unshift({ label: '파일로 저장', icon: 'down', onClick: function () {
       var ok = false; try { ok = C.download(new root.Blob([text], { type: 'application/json' }), file); } catch (e) { ok = false; }
-      U.toast(ok ? '파일로 저장했어요 (막혀 있으면 복사해 두세요)' : '저장하지 못했어요 · 복사해 두세요', 3200);
+      U.toast(ok ? '저장을 시작했어요 · 안 되면 복사해 두세요' : '저장하지 못했어요 · 복사해 두세요', 3200);
     } });
     U.openSheet({ title: title, body: h('div', {}, [note ? h('p', { class: 'sub', text: note }) : null, ta]), foot: foot });
   }

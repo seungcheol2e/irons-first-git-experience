@@ -112,14 +112,16 @@
     if (extra) note.extra = true;
     return { row: row, first: first };
   }
-  /* 단위 없는 숫자 둘 — 보통은 횟수 → 세트. '60 10'처럼 세트로 보기엔 뒤가 크거나 '12.5 10'처럼 앞에 소수점이 있으면 무게 → 횟수 */
+  /* 단위 없는 숫자 둘 — 보통은 횟수 → 세트. 앞이 무게일 수밖에 없으면 무게 → 횟수: '12.5 10'(소수점) · '60 10'(세트로 보기엔 뒤가 크다) · '120 5'(횟수로 보기엔 앞이 크다).
+     맨몸 운동은 '푸시업 30 10'도 횟수 → 세트 */
+  var RE_BODY = /맨몸|푸[시쉬]업|팔굽혀|풀업|턱걸이|친업|딥스|크런치|[싯씻]업|윗몸|플랭크|버피|점핑|레그\s*레이즈|마운틴|브[릿리]지|런지|push[\s-]?ups?|pull[\s-]?ups?|chin[\s-]?ups?|dips?\b|crunch|sit[\s-]?ups?|burpee|bodyweight/i;
   function looksKg(a, b, note) {
-    if (a % 1 === 0 && !(a >= 20 && a > b && (b >= 7 || note.pairs > 1))) return false;
+    if (a % 1 === 0 && (note.body || !(a > b && (a >= 60 || (a >= 20 && (b >= 7 || note.pairs > 1)))))) return false;
     note.guess.push(F.num(a) + ' ' + F.num(b) + ' → ' + F.num(a) + 'kg ' + F.num(b) + '회');
     return true;
   }
-  function rowsOf(s, warn) {
-    var toks = scan(s), note = { extra: false, guess: [], pairs: 0 };
+  function rowsOf(s, warn, name) {
+    var toks = scan(s), note = { extra: false, guess: [], pairs: 0, body: RE_BODY.test(name || '') };
     if (!toks.length) return [];
     toks.forEach(function (t) { if (t.u === 'lb') { t.u = 'kg'; t.n = Math.round(t.n * 0.45359237 * 10) / 10; warn('파운드(lb)는 kg으로 바꿔 적었어요'); } });
     /* '3x10 @ 60kg' — 영어식 적기: 세트 × 횟수 @ 무게 */
@@ -167,8 +169,8 @@
     return rows;
   }
   /* 한 운동 안에서 어떤 줄은 '60 10'(무게 · 횟수), 어떤 줄은 '80 5'(횟수 · 세트)로 갈리지 않게 — 무게가 있는 운동이면 큰 수가 앞선 숫자 둘은 무게 · 횟수 */
-  function samePairs(rows, warn) {
-    if (rows.some(function (r) { return r.kg !== null; })) rows.forEach(function (r) {
+  function samePairs(rows, warn, name) {
+    if (!RE_BODY.test(name || '') && rows.some(function (r) { return r.kg !== null; })) rows.forEach(function (r) {
       if (!r.pair || r.kg !== null || r.reps < 20 || r.reps <= r.sets) return;
       r.kg = r.reps; r.reps = r.sets; r.sets = null;
       warn('이렇게 읽었어요: ' + F.num(r.kg) + ' ' + F.num(r.reps) + ' → ' + F.num(r.kg) + 'kg ' + F.num(r.reps) + '회');
@@ -176,9 +178,9 @@
     rows.forEach(function (r) { delete r.pair; });
   }
   /* 숫자 부분 → { rows, more }. more = 무게 · 횟수 · 세트가 아닌 말 ('60초' · '휴식 90초' · '힘들었음') */
-  function parseRows(spec, warn) {
+  function parseRows(spec, warn, name) {
     var more = spec.split('/').map(function (g) { return leftover(g, scan(g)); }).filter(function (m) { return m && !RE_FILLER.test(m); });
-    return { rows: rowsOf(spec, warn), more: more.join(' ') };
+    return { rows: rowsOf(spec, warn, name), more: more.join(' ') };
   }
 
   var DOW = '(?:\\(\\s*[월화수목금토일]\\s*(?:요일)?\\s*\\)|[월화수목금토일]요일)';
@@ -312,7 +314,9 @@
   /* 글을 줄로 — 줄바꿈을 맞추고 보이지 않는 글자를 뺀다. 줄 · 글이 터무니없이 길면 자른다 (잘못 붙여넣은 큰 글에 화면이 멈추지 않게) */
   var MAX_LINE = 2000, MAX_LINES = 2000;
   function toLines(text) {
-    return String(text || '').replace(/\r\n?/g, '\n').split('\n').slice(0, MAX_LINES).map(function (l) { return l.slice(0, MAX_LINE).replace(/[\u200B\uFEFF]/g, ''); });
+    var all = String(text || '').replace(/\r\n?/g, '\n').split('\n'), out = all.slice(0, MAX_LINES).map(function (l) { return l.slice(0, MAX_LINE).replace(/[\u200B\uFEFF]/g, ''); });
+    out.cut = all.length > MAX_LINES || all.some(function (l) { return l.length > MAX_LINE; });
+    return out;
   }
 
   /* 앱이 쓴 글만 오려 낸다 — 'WORKOUT LOG' 줄부터 요약 줄(또는 코드 상자 끝)까지. 없으면 null */
@@ -336,7 +340,9 @@
     var warnings = [], seen = {};
     function warn(w) { if (!seen[w]) { seen[w] = 1; warnings.push(w); } }
     var raw = { date: '', minutes: 0, title: '', place: '', exercises: [] }, found = { date: false, minutes: false, title: false, place: false, exercises: 0 };
-    var lines = toLines(text).map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+    var lines = toLines(text);
+    if (lines.cut) warn('글이 너무 길어 앞부분만 읽었어요');
+    lines = lines.map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
     lines = lines.filter(function (l) { return !RE_FENCE.test(l) && !RE_LINK_LINE.test(l) && !RE_TAGS.test(l); });   /* 코드 상자 표시 · 링크 · 해시태그 줄은 운동이 아니다 */
     lines = Array.prototype.concat.apply([], lines.map(splitLine));
 
@@ -353,6 +359,7 @@
       while ((m = re.exec(line))) cuts.push([m.index, m.index + m[0].length]);
       cuts.forEach(function (c, k) {
         var left = line.slice(start, c[0]).replace(RE_MARKER, '').trim(), right = line.slice(c[1], k + 1 < cuts.length ? cuts[k + 1][0] : line.length).trim();
+        if (left && !holdsExercise(right) && /^[^\d+]/.test(line.slice(c[1]).trim())) right = line.slice(c[1]).trim();   /* '딥스 +5kg 10회'처럼 뒤에 기호가 더 있는 것 */
         if (left && holdsExercise(right) && (holdsExercise(left) || metaLine(left, today) || leadingDate(left, today))) { out.push(line.slice(start, c[0]).trim()); start = c[1]; }
       });
       out.push(line.slice(start).trim());
@@ -399,9 +406,8 @@
         continue;
       }
 
-      var sp = splitSpec(t), read = sp.spec ? parseRows(sp.spec, warn) : { rows: [], more: '' }, name = sp.name;
+      var sp = splitSpec(t), name = sp.name, last = raw.exercises[raw.exercises.length - 1], read = sp.spec ? parseRows(sp.spec, warn, name || (last && last.name)) : { rows: [], more: '' };
       if (!name) {   /* 숫자만 있는 줄 → 앞 운동의 세트 */
-        var last = raw.exercises[raw.exercises.length - 1];
         if (last && read.rows.length) Array.prototype.push.apply(last.rows, read.rows);
         else if (read.rows.length && /[A-Za-z가-힣]{2}/.test(read.more)) { raw.exercises.push({ name: read.more, rows: read.rows }); read.more = ''; }   /* '20회 5세트 스쿼트' */
         else if (read.rows.length) { warn('운동명이 없는 줄은 건너뛰었어요: ' + t); continue; }
@@ -412,7 +418,7 @@
       if (read.more) warn('이 말은 넣지 않았어요: ' + read.more);
     }
 
-    raw.exercises.forEach(function (e) { setNumbers(e.rows); samePairs(e.rows, warn); });
+    raw.exercises.forEach(function (e) { setNumbers(e.rows); samePairs(e.rows, warn, e.name); });
     if (raw.exercises.length > M.LIMITS.exercises) warn('운동은 ' + M.LIMITS.exercises + '개까지만 읽었어요');
     var log = M.normalizeLog(raw);
     if (!found.date) log.date = today;

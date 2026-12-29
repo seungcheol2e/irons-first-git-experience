@@ -61,11 +61,12 @@ Reading the numbers:
 - With units, follow the units: "60kg 10회 5세트", "10개씩 5세트", "5세트 10회" all mean what they say.
 - Without units the app's order applies: **weight, reps, sets**. Three numbers are weight, reps, sets
   ("스쿼트 100 5 5" is 100kg, 5 reps, 5 sets). Two numbers are reps, sets ("풀업 10 3" and "풀업 10x3" are
-  10 reps, 3 sets), unless the first can only be a weight: it has a decimal point, or it is 20 or more and the
-  second is 7 or more ("벤치 60 10" is 60kg, 10 reps). Keep this order even where `AxB` is written, so the skill
-  and the app's own quick input always agree. The one exception is the English form with `@`: "3x10 @ 60kg" is
-  3 sets of 10. If a reading looks unlikely (3 reps for 12 sets), keep it and add one line asking the user to
-  confirm.
+  10 reps, 3 sets), unless the first can only be a weight: it has a decimal point, is 60 or more, or is 20 or
+  more with a second number of 7 or more ("벤치 60 10" is 60kg, 10 reps; "스쿼트 120 5" is 120kg, 5 reps).
+  Bodyweight exercises keep reps, sets ("푸시업 30 10"). Keep this order even where `AxB` is written, so the
+  skill and the app's own quick input always agree. The one exception is the English form with `@`:
+  "3x10 @ 60kg" is 3 sets of 10. If a reading looks unlikely (3 reps for 12 sets), keep it and add one line
+  asking the user to confirm.
 - Numbered sets are single sets: "1세트 60kg 10회, 2세트 70kg 8회" is two rows with `sets` 1 each.
 - A list shares what is written once: "60/70/80kg 10회" is three rows of 10 reps, and "80kg 10/8/6회" is three
   rows at 80kg. When a set count equals the number of rows ("80kg 10/8/6회 3세트"), each row is 1 set.
