@@ -288,7 +288,7 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
 .found ul{list-style:none;margin:6px 0 0;padding:0;max-height:168px;overflow-y:auto;overscroll-behavior:contain}
 .found li{display:flex;gap:10px;justify-content:space-between;align-items:baseline;padding:4px 0;color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
 .found li b{font-weight:600;min-width:0;overflow-wrap:anywhere}
-.found li span{flex:0 1 auto;max-width:62%;text-align:right;color:var(--ink2)}
+.found li>span{flex:0 1 auto;max-width:62%;text-align:right;color:var(--ink2)}
 .found small{display:block;margin-top:4px;font-weight:500;opacity:.9}
 .menu-veil{position:fixed;inset:0}
 .menu{position:fixed;min-width:208px;max-width:calc(100vw - 24px);padding:6px;border-radius:var(--r-md);background:var(--lg-sheen),var(--lg-tint2);-webkit-backdrop-filter:blur(18px) saturate(180%) brightness(1.02);backdrop-filter:blur(18px) saturate(180%) brightness(1.02);
@@ -2694,6 +2694,12 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
     renderAll(); touch();
     return add.length;
   }
+  /* '60kg × 10회 / 70kg × 8회' — 줄은 '/'에서만 바뀐다 */
+  function rowBits(ex) {
+    var out = [];
+    ex.rows.forEach(function (r, i) { if (i) out.push(' / '); out.push(h('span', { class: 'nb', text: F.rowText(r) })); });
+    return out.length ? out : ['숫자 없음'];
+  }
   var drafts = {};   /* 넣지 않고 닫은 글 — 창 바깥을 잘못 눌러도 다시 열면 그대로 있다 */
   function openImportSheet(mode) {
     var result = { kind: 'none', warnings: [] }, timer = 0, used = false, api;
@@ -2722,7 +2728,7 @@ textarea{min-height:168px;padding:12px;line-height:1.5;resize:vertical}
         if (!result.dated && blank) result.log.date = log.date;   /* 날짜를 먼저 골라 두었으면 그 날짜로 */
         other = !blank && result.dated && result.log.date !== log.date;
         var l = result.log, d = result.dated || blank ? F.dateParts(l.date) : null, exs = F.visibleExercises(l), n = exs.length, bits = [];
-        if (n) list = h('ul', {}, exs.map(function (ex) { return h('li', {}, [h('b', { text: ex.name }), h('span', { text: ex.rows.map(F.rowText).join(' / ') || '숫자 없음' })]); }));   /* 어떻게 읽었는지 넣기 전에 보여 준다 */
+        if (n) list = h('ul', {}, exs.map(function (ex) { return h('li', {}, [h('b', { text: ex.name }), h('span', {}, rowBits(ex))]); }));   /* 어떻게 읽었는지 넣기 전에 보여 준다 */
         if (d) bits.push(d.md + ' (' + d.dow + ')');
         if (F.duration(l.minutes)) bits.push(F.duration(l.minutes));
         if (l.title) bits.push('‘' + l.title + '’');

@@ -596,6 +596,12 @@
     renderAll(); touch();
     return add.length;
   }
+  /* '60kg × 10회 / 70kg × 8회' — 줄은 '/'에서만 바뀐다 */
+  function rowBits(ex) {
+    var out = [];
+    ex.rows.forEach(function (r, i) { if (i) out.push(' / '); out.push(h('span', { class: 'nb', text: F.rowText(r) })); });
+    return out.length ? out : ['숫자 없음'];
+  }
   var drafts = {};   /* 넣지 않고 닫은 글 — 창 바깥을 잘못 눌러도 다시 열면 그대로 있다 */
   function openImportSheet(mode) {
     var result = { kind: 'none', warnings: [] }, timer = 0, used = false, api;
@@ -624,7 +630,7 @@
         if (!result.dated && blank) result.log.date = log.date;   /* 날짜를 먼저 골라 두었으면 그 날짜로 */
         other = !blank && result.dated && result.log.date !== log.date;
         var l = result.log, d = result.dated || blank ? F.dateParts(l.date) : null, exs = F.visibleExercises(l), n = exs.length, bits = [];
-        if (n) list = h('ul', {}, exs.map(function (ex) { return h('li', {}, [h('b', { text: ex.name }), h('span', { text: ex.rows.map(F.rowText).join(' / ') || '숫자 없음' })]); }));   /* 어떻게 읽었는지 넣기 전에 보여 준다 */
+        if (n) list = h('ul', {}, exs.map(function (ex) { return h('li', {}, [h('b', { text: ex.name }), h('span', {}, rowBits(ex))]); }));   /* 어떻게 읽었는지 넣기 전에 보여 준다 */
         if (d) bits.push(d.md + ' (' + d.dow + ')');
         if (F.duration(l.minutes)) bits.push(F.duration(l.minutes));
         if (l.title) bits.push('‘' + l.title + '’');
