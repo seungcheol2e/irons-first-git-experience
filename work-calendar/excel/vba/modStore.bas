@@ -2,9 +2,10 @@ Option Explicit
 ' Where everything is kept: items on the data sheet (one row each), choices, categories and holidays on the settings sheet.
 ' Both sheets are ordinary tables that people may edit; whatever is found there is read with care.
 
-Public Const SH_CAL As Long = 1
+Public Const SH_CAL As Long = 1          ' see SheetAt
 Public Const SH_DATA As Long = 2
 Public Const SH_SET As Long = 3
+Public Const SH_MANY As Long = 4
 Public Const HEAD_ROW As Long = 4        ' of the data sheet
 
 Public gAccent As Long                   ' 0 blue, 1 green
@@ -17,6 +18,7 @@ Public gSample As Boolean                ' only examples are shown, nothing is w
 Public gBad As Long                      ' rows of the data sheet that could not be read
 Public gStale As Boolean                 ' a sheet was edited: read again before drawing
 Public gQuiet As Boolean                 ' our own writing, not the user's
+Public gLoads As Long                    ' how often everything was read
 Public CatColor(1 To 12) As String
 
 Private mCol(1 To 17) As Long            ' column of each field on the data sheet, 0 = not there
@@ -24,20 +26,35 @@ Private mLast As Long                    ' last row in use
 Private mNew() As String                 ' ids that did not exist
 Private mNewN As Long
 
+' The n-th sheet of the file as it was made, even when its tab was moved or renamed since
+Public Function SheetAt(ByVal n As Long) As Worksheet
+    Dim ws As Worksheet
+    For Each ws In ThisWorkbook.Worksheets
+        If ws.CodeName = "Sheet" & n Then
+            Set SheetAt = ws
+            Exit Function
+        End If
+    Next ws
+    Set ws = ThisWorkbook.Worksheets(n)
+    If Left$(ws.CodeName, 5) = "Sheet" Then Err.Raise 1000, , Msg("ui.nosheet")
+    Set SheetAt = ws
+End Function
+
 Public Function DataSheet() As Worksheet
-    Set DataSheet = ThisWorkbook.Worksheets(SH_DATA)
+    Set DataSheet = SheetAt(SH_DATA)
 End Function
 
 ' ---- reading ----
 Public Sub LoadAll()
     LoadSettings
     LoadItems
+    gLoads = gLoads + 1
     gStale = False
 End Sub
 
 Public Sub LoadSettings()
     Dim ws As Worksheet, v As Variant, r As Long, name As String, c As Long, key As String
-    Set ws = ThisWorkbook.Worksheets(SH_SET)
+    Set ws = SheetAt(SH_SET)
     v = ws.Range("C6:C11").Value2
     gAccent = 0
     If CellText(v(1, 1)) = Piece("accents", 1) Then gAccent = 1
@@ -137,7 +154,7 @@ Public Function CatFor(ByVal name As String, ByVal color As String) As Long
     name = OneLine(name, 12)
     c = CatByName(name)
     If c = 0 And name <> "" And CatN < 12 Then
-        Set ws = ThisWorkbook.Worksheets(SH_SET)
+        Set ws = SheetAt(SH_SET)
         For r = 6 To 17
             If c = 0 And CellText(ws.Cells(r, 5).Value2) = "" Then c = r
         Next r
@@ -264,7 +281,7 @@ Private Function IsYes(ByVal v As Variant) As Boolean
 End Function
 
 ' Text as it was typed: without the mark that keeps "=..." from becoming a formula
-Private Function Plain(ByVal v As Variant) As String
+Public Function Plain(ByVal v As Variant) As String
     Dim s As String, k As Long
     If IsError(v) Or IsEmpty(v) Or IsNull(v) Then Exit Function
     s = CStr(v)

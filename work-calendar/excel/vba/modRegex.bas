@@ -25,8 +25,8 @@ Private sLo() As Long                    ' ranges of all sets
 Private sHi() As Long
 Private sN As Long
 Private mAt As Collection                ' pattern key -> its first instruction
-Private fTx(1 To 120) As String          ' for each pattern, the characters a match can begin with
-Private fHow(1 To 120) As Long           ' 1: with any character, 2: at the beginning of the text
+Private fTx(1 To 200) As String          ' for each pattern, the characters a match can begin with
+Private fHow(1 To 200) As Long           ' 1: with any character, 2: at the beginning of the text
 Private fN As Long
 Private pat As String                    ' the pattern being compiled
 Private ppos As Long

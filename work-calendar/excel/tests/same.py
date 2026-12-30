@@ -1,7 +1,7 @@
 """같은가 — 웹앱의 로직(js/)을 정답으로 삼아 매크로의 답과 견준다 (문제와 답은 expect.mjs가 만든다)
 
-  python3 excel/tests/same.py [글 날짜 일정 고치기 시트 파일 예시 중 몇] [--part 1/4 글을 넷으로 나눈 첫째만] [--all 글을 빠짐없이]
-글은 한 줄 읽는 데 0.1초쯤 걸려서, 따로 말하지 않으면 다섯에 하나만 고르게 뽑아 본다.
+  python3 excel/tests/same.py [글 여러줄 날짜 미루기 일정 고치기 시트 파일 예시 중 몇] [--part 1/4 글을 넷으로 나눈 첫째만] [--all 글을 빠짐없이]
+글은 한 줄 읽는 데 0.1초쯤 걸려서, 따로 말하지 않으면 글과 여러 줄은 다섯에 하나만 고르게 뽑아 본다.
 """
 import concurrent.futures as cf
 import json
@@ -36,8 +36,17 @@ def ask_read(o, x, part, parts):
     return out
 
 
+def ask_many(o, x, part, parts):
+    some = x['many'][part::parts]
+    return [compare('여러 줄', [o.call('TestLines', x['now'], s['base'], s['text']) for s in some], [s['want'] for s in some], [s['text'] for s in some])]
+
+
 def ask_dates(o, x):
     return [compare('날짜', lines(o.call('TestDates', x['now'])), x['dates'])]
+
+
+def ask_later(o, x):
+    return [compare('미루기 ' + day, lines(o.call('TestLater', r['now'])), r['want']) for day, r in x['later'].items()]
 
 
 def ask_items(o, x):
@@ -73,13 +82,13 @@ def ask_sample(o, x):
     return [compare('예시', lines(o.call('TestSample', x['now'])), x['sample'])]
 
 
-ASK = {'글': ask_read, '날짜': ask_dates, '일정': ask_items, '고치기': ask_edits, '시트': ask_sheet, '파일': ask_file, '예시': ask_sample}
+ASK = {'글': ask_read, '여러줄': ask_many, '날짜': ask_dates, '미루기': ask_later, '일정': ask_items, '고치기': ask_edits, '시트': ask_sheet, '파일': ask_file, '예시': ask_sample}
 
 
-def job(port, answers, todo):
+def job(answers, todo):
     from office import Office
     x, out = json.loads(pathlib.Path(answers).read_text('utf-8')), []
-    with Office(port) as o:
+    with Office() as o:
         for k, (what, *more) in enumerate(todo):
             if k:
                 o.doc.close(True)
@@ -88,21 +97,21 @@ def job(port, answers, todo):
     return out
 
 
-def main(args, port=2500):
+def main(args):
     names = [a for a in args if a in ASK] or list(ASK)
     n = os.cpu_count() or 2
     every, first = (1, 0) if '--all' in args else (5, 0)
     if '--part' in args:
         first, every = (int(v) for v in args[args.index('--part') + 1].split('/'))
         first -= 1
-    jobs = [[('글', first + every * w, every * n)] for w in range(n)] if '글' in names else [[] for _ in range(n)]
-    for k, what in enumerate(a for a in names if a != '글'):
+    jobs = [[(what, first + every * w, every * n) for what in ('글', '여러줄') if what in names] for w in range(n)]
+    for k, what in enumerate(a for a in names if a not in ('글', '여러줄')):
         jobs[k % n].append((what,))
     with tempfile.TemporaryDirectory() as folder, cf.ProcessPoolExecutor(n) as pool:
         answers = pathlib.Path(folder) / 'answers.json'
         subprocess.run(['node', str(HERE / 'expect.mjs'), str(answers)], check=True, stdout=subprocess.DEVNULL)
         done = {}
-        for r in cf.as_completed([pool.submit(job, port + w, str(answers), j) for w, j in enumerate(jobs) if j]):
+        for r in cf.as_completed([pool.submit(job, str(answers), j) for j in jobs if j]):
             for name, ok, total, bad in r.result():
                 a, b, c = done.get(name, (0, 0, []))
                 done[name] = a + ok, b + total, c + bad

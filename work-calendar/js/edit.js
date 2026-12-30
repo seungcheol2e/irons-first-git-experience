@@ -1,12 +1,13 @@
 /* CalEdit — 일정 · 할 일을 적고 고치는 창
    새로 적을 때 제목 칸은 한 줄 입력을 겸한다: '내일 오후 3시 주간 회의 1시간'이라고 적으면 날짜 · 시각 · 분류를 읽어 아래 칸에 채운다.
-   손으로 고친 칸은 그 뒤로 건드리지 않고, '그대로 적기'를 누르면 읽지 않고 적은 글을 제목으로 쓴다 */
+   손으로 고친 칸은 그 뒤로 건드리지 않고, '그대로 적기'를 누르면 읽지 않고 적은 글을 제목으로 쓴다. 여러 줄을 붙여 넣으면 CalMany로 넘긴다
+   있는 일정을 열면 제목 아래에 '하나 더'와 미루기 단추가 있다 */
 (function (root) {
   'use strict';
   var D = root.CalDate, M = root.CalModel, P = root.CalParse, U = root.CalUI, h = U.h;
   var WEEK = [1, 2, 3, 4, 5, 6, 0], live = null;                                              /* live: 열려 있는 창에 적힌 것을 주는 함수 */
 
-  /* o: 고칠 일정(펼친 것) — 없으면 새로 · pre: { date, start:분, end:분, kind } 또는 닫았던 것({ form }) · onClose: 창이 닫힐 때 */
+  /* o: 고칠 일정(펼친 것) — 없으면 새로 · pre: { date, start:분, end:분, kind } 또는 닫았던 것 · 베낀 것({ form, copy }) · onClose: 창이 닫힐 때 */
   function open(c, o, pre, onClose) {
     pre = pre || {};
     var it = o ? o.it : null, base = pre.form || (it ? fromItem(o) : blank(c, pre)), hand = pre.hand || {}, raw = pre.raw !== undefined ? pre.raw : base.title, plain = !!it || !!pre.plain, read = null, f, saved = false, first, drawn = {};
@@ -17,6 +18,7 @@
     found.appendChild(foundText); found.appendChild(h('button', { type: 'button', text: '그대로 적기', onclick: function () { plain = true; update(); title.focus(); } }));
     var kind = U.seg([['event', '일정'], ['todo', '할 일']], base.kind, function (v) { set('kind', { kind: v }); }, '일정인지 할 일인지');
     var allDay = U.toggle('종일', base.allDay, function (v) { set('when', v ? { allDay: true } : Object.assign({ allDay: false }, f.start ? {} : times(c, D.num(f.date)))); });
+    var quick = h('div', { class: 'quick', role: 'group', 'aria-label': '바로 하기' });
     var sd = input('date', '시작하는 날'), st = input('time', '시작하는 시각'), ed = input('date', '끝나는 날'), et = input('time', '끝나는 시각');
     var startLbl = h('span', { class: 'lbl' }), endLbl = h('span', { class: 'lbl' });
     var endBox = h('div', { class: 'fld' }, [endLbl, h('div', { class: 'frow' }, [ed, et])]), startRow = h('div', { class: 'frow' }, [sd, st]);
@@ -56,9 +58,13 @@
     });
     field(until, function (x) { if (x !== f.until) set('repeat', { until: day(x) === null ? '' : x }); });
     title.addEventListener('input', function () { raw = title.value; if (!raw.trim()) plain = !!it; update(); });
+    title.addEventListener('paste', function (e) {                                             /* 한 줄짜리 칸이라 그냥 두면 줄이 모두 이어 붙는다 */
+      var t = !it && e.clipboardData ? e.clipboardData.getData('text') : '';
+      if (t.split(/[\r\n]+/).filter(function (x) { return x.trim(); }).length > 1) { e.preventDefault(); many(raw.slice(0, title.selectionStart) + t + raw.slice(title.selectionEnd)); }
+    });
     title.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); save(); } });
 
-    function input(type, label) { return h('input', { type: type, 'aria-label': label, autocomplete: 'off', max: type === 'date' ? '2999-12-31' : null }); }     /* max가 있어야 해를 네 자리만 받고 달로 넘어간다 (크롬) */
+    function input(type, label) { return h('input', { type: type, 'aria-label': label, autocomplete: 'off', id: label === '시작하는 날' ? 'e-date' : null, max: type === 'date' ? '2999-12-31' : null }); }     /* max가 있어야 해를 네 자리만 받고 달로 넘어간다 (크롬) */
     function day(x) { return x >= '1900' && x < '3000' ? D.num(x) : null; }
     /* 끝이 시작보다 앞이면 — 시각만 고친 것이면 다음 날로 (22:00 – 02:00) */
     function fixEnd() { if (f.kind === 'event' && !f.allDay && length(f) <= 0) set('when', { endDate: D.str(D.num(f.date) + (D.toMin(f.end) <= D.toMin(f.start) ? 1 : 0)) }); }
@@ -91,6 +97,10 @@
       var todo = f.kind === 'todo', s = D.num(f.date);
       if (title.value !== raw) title.value = raw;
       found.hidden = !read;
+      if (it) once('quick', f.date + (hand.repeat ? '!' : ''), function () {
+        quick.textContent = ''; shortcut('하나 더', '같은 내용으로', '같은 내용으로 하나 더 적기', again);
+        if (!o.done) M.later(s, c.today).forEach(function (x) { shortcut(x.label, D.md(x.day) + ' ' + D.DOW[D.dow(x.day)], D.mdw(x.day) + '(으)로 미루기', function () { later(x.day); }).disabled = !!hand.repeat; });      /* 되풀이를 고치는 중에는 어느 것을 미루는지 알 수 없다 */
+      });
       if (read) { foundText.textContent = ''; foundText.appendChild(h('b', { text: f.title || c.cat(f.cat).name })); foundText.appendChild(root.document.createTextNode(' · ' + describe(f))); }
       kind.set(f.kind);
       once('cats', JSON.stringify(c.cats), function () {
@@ -115,6 +125,16 @@
     function each(el, fn) { Array.prototype.forEach.call(el.children, fn); }
     function val(el, v) { if (el.value !== v && root.document.activeElement !== el) el.value = v; }
 
+    /* ── 바로 하기 ── 베끼기는 새로 적는 창으로 · 미루기는 고치던 것까지 함께 저장한다 (되풀이하는 것은 이번 것만) */
+    function shortcut(label, note, say, fn) { return quick.appendChild(h('button', { type: 'button', 'aria-label': label + ' — ' + say, onclick: fn }, [h('b', { text: label }), h('small', { text: note })])); }
+    function again() { var x = Object.assign({}, f, { repeat: '', days: [], until: '' }); finish(); open(c, null, { form: x, raw: x.title, plain: true, copy: true }, onClose); }
+    function later(n) {
+      var next = item(), gap = n - D.num(next.date);
+      next.date = D.str(n); next.endDate = D.str(D.num(next.endDate) + gap); next = M.normalize(next);
+      finish(); c.commit(M.save(it, o.on, next, 'one'), (it.repeat ? '이번 것만 ' : '') + D.mdw(n) + (next.start ? ' ' + next.start : '') + '(으)로 옮겼어요');
+    }
+    function many(t) { var n = D.num(base.date), todo = f.kind === 'todo' && !read; finish(); root.CalMany.open(c, { text: t, date: n, todo: todo }, onClose); }
+
     /* ── 저장 · 지우기 ── */
     function item() {
       return { id: it ? it.id : '', kind: f.kind, title: f.title || c.cat(f.cat).name, cat: f.cat, allDay: f.allDay, date: f.date, start: f.allDay && f.kind === 'event' ? '' : f.start, endDate: f.endDate, end: f.allDay ? '' : f.end,
@@ -131,14 +151,15 @@
     function ask(which, head, msg, then) { if (!it.repeat) then('all'); else scope(which, head, msg).then(function (v) { if (v) then(v); }); }
     function finish() { saved = true; sheet.close(); }
 
-    var body = h('div', { class: 'edit' }, [h('div', { class: 'title-in fld' }, [title, found]), h('div', { class: 'fld' }, [kind.el]), h('div', { class: 'fld' }, [cats]),
+    var body = h('div', { class: 'edit' }, [h('div', { class: 'title-in fld' }, [title, found, it ? quick : null]), h('div', { class: 'fld' }, [kind.el]), h('div', { class: 'fld' }, [cats]),
       h('div', { class: 'set' }, [allDay.el]), h('div', { class: 'fld' }, [startLbl, startRow]), endBox,
       h('div', { class: 'fld' }, [h('span', { class: 'lbl', text: '반복' }), repeat, days]), untilBox,
       h('label', { class: 'fld' }, [h('span', { class: 'lbl', text: '장소' }), place]), h('label', { class: 'fld' }, [h('span', { class: 'lbl', text: '메모' }), memo])]);
     update(); first = JSON.stringify([raw, base]);
     var foot = [{ label: '저장', kind: 'pri', id: 'e-save', onClick: save }];
     if (it) foot.unshift({ label: '', aria: '지우기', icon: 'trash', kind: 'danger', id: 'e-del', onClick: remove });
-    var sheet = U.openSheet({ title: it ? (it.kind === 'todo' ? '할 일' : '일정') : '새로 적기', body: body, foot: foot, focus: it ? null : '#e-title',
+    var sheet = U.openSheet({ title: it ? (it.kind === 'todo' ? '할 일' : '일정') : pre.copy ? '하나 더 적기' : '새로 적기', body: body, foot: foot, focus: it ? null : pre.copy ? '#e-date' : '#e-title',
+      tool: it || pre.copy ? null : { label: '여러 건', icon: 'list', id: 'e-many', aria: '여러 건 한꺼번에 적기', onClick: function () { many(raw); } },
       onClose: function () {
         live = null; if (onClose) onClose();
         if (!saved && changed()) U.toast('적던 것을 닫았어요', '다시 열기', function () { open(c, o, typed()); });
@@ -179,5 +200,5 @@
     return U.choose({ title: head, message: msg, options: which.map(function (v) { return { value: v, label: all[v] }; }) });
   }
 
-  root.CalEdit = { open: open, scope: scope, draft: draft, resume: resume };
+  root.CalEdit = { open: open, scope: scope, describe: describe, draft: draft, resume: resume };
 })(window);

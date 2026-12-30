@@ -1,10 +1,10 @@
 /* 웹앱의 로직(js/*.js)을 정답으로 삼아, 엑셀 매크로에 같은 것을 물어볼 문제와 답을 만든다 → node excel/tests/expect.mjs 답.json */
 import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-for (const f of ['date', 'model', 'parse', 'file', 'sample']) vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f });
-const D = globalThis.CalDate, M = globalThis.CalModel, P = globalThis.CalParse, F = globalThis.CalFile;
+for (const f of ['date', 'model', 'parse', 'lines', 'file', 'sample']) vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f });
+const D = globalThis.CalDate, M = globalThis.CalModel, P = globalThis.CalParse, L = globalThis.CalLines, F = globalThis.CalFile;
 
-let seed = 20261230; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, pick = (a) => a[Math.floor(rnd() * a.length)], int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+let seed = 20261230; const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296, pick = (a) => a[Math.floor(rnd() * a.length)], int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const clock = (s, h, mi) => { const [y, m, d] = s.split('-').map(Number); D.now = () => new Date(y, m - 1, d, h, mi); };
 const serial = (n) => n - D.make(1899, 12, 30), REP = M.REPEATS;
 const bits = (days) => days.reduce((a, d) => a | 1 << d, 0);
@@ -36,6 +36,35 @@ for (const [day, h, mi] of [['2026-12-30', 9, 0], ['2027-02-27', 16, 43], ['2028
   const ask = day === '2026-12-30' ? lines : lines.filter((_, i) => i % 3 === 0);
   read[day] = { now: serial(D.today()) + (h * 60 + mi) / 1440, lines: ask, want: ask.map((t) => { const r = P.read(t, {}); return text({ ...r, title: M.line(r.title, 100) }, '|' + ['date', 'time', 'repeat', 'place'].map((k) => r.has[k] ? 1 : 0).join('') + (r.found ? 1 : 0)); }) };
 }
+
+/* ── 여러 줄 ── 시험 글 + 줄을 마구 이은 것. 줄마다 하나씩: 0 없음 · 1 넣기 일정 · 2 날짜 줄 · 3 몇째 줄과 한 건 */
+clock('2026-12-30', 9, 0);
+const texts = JSON.parse(fs.readFileSync(path.join(root, 'tests/lines-cases.json'), 'utf8')).cases.map((c) => c.text.join('\n'));
+const heads = ['1월 5일(화)', '다음 주 일정', '[1/6]', '■ 1월 주요 일정', '2027년 1월 일정', '<금요일>', '1/5~1/7', '1/12~1/14 일정 안내', '다음 주 일정 공유드립니다', '1월 5일 화요일:', '회의 일정 안내', '■ 다음 주'], dots = ['- ', '• ', '1. ', '2) ', '(3) ', '가. ', '① ', '★ ', '* ', '☞ ', '✔ ', '📌 ', '', '', '', '', ''];
+const names = ['일시: ', '일 시 : ', '날짜: ', '시간 : ', '[일시] ', '■ 일시: ', '교육 일시: ', '소요 시간: ', '기한: ', '제출 마감일: ', '[마감] ', '장소: ', '회의 장소 : ', '[장소] ', '@', '제목: ', '회의명 : ', '안건: ', '참석자: ', '보낸 사람: ', '담당: ', '첨부: ', '복장: ', '월: ', '화) ', '(수) ', '목 - ', '금 '];
+const talk = ['안녕하세요', '감사합니다.', '확인 부탁드립니다', '내일 3시에 봬요', '자료는 금요일까지 부탁드려요~', '네 알겠습니다', '회의 있습니다.', '1/5 10시 팀 회의 예정입니다', '[김대리] [오후 3:12] 내일 10시 회의 어때요?', '2026년 12월 29일 오후 3:12, 이과장 : 1/8 14시 고객사 방문', '본사 12층', '3층 대회의실', '강남역 2번 출구', '12층', '온라인', '--- 끝 ---', '====', '•', 'https://example.com/a/b?c=1', '문의: 02-123-4567', ''];
+const grid = [['날짜', '시간', '내용', '장소'], ['날짜', '시작', '종료', '제목'], ['일자', '요일', '안건', '담당자'], ['번호', '마감일', '할 일', '비고'], ['시간', '월', '화'], ['내용', '장소']], cellsOf = { 날짜: ['1/5', '1월 6일', '', '', '2027-01-07'], 일자: ['1/5', '', '1/8'], 요일: ['화', '수', ''], 시간: ['10:00', '14:00~15:30', '오후 2시', ''], 시작: ['9:00', '13:30'], 종료: ['10:00', '15:00', ''], 마감일: ['1/8', '금요일', ''], 담당자: ['김대리'], 비고: ['급함', ''], 번호: ['1', '2'], 장소: ['본사 12층', '온라인', '', '3층, 소회의실'], 내용: null, 제목: null, 안건: null, '할 일': null, 월: null, 화: null };
+for (let i = 0; i < 420; i++) {
+  const out = [], n = int(1, 7);
+  if (rnd() < .2) {                                                                            /* 표 */
+    const h = pick(grid); if (rnd() < .75) out.push(h.join('\t')); for (let k = 0; k < n; k++) out.push(h.map((x) => pick(cellsOf[x] || what)).join('\t'));
+  } else for (let k = 0; k < n; k++) {
+    const p = rnd();
+    if (p < .16) out.push(pick(heads));
+    else if (p < .3) out.push(pick(talk));
+    else { const parts = []; if (rnd() < .5) parts.push(pick(when)); if (rnd() < .5) parts.push(pick(hour)); if (rnd() < .15) parts.push(pick(where)); if (rnd() < .75) parts.push(pick(what)); if (rnd() < .06) parts.push(pick(again)); out.push(pick(dots) + (rnd() < .3 ? pick(names) : '') + parts.join(' ') + (rnd() < .07 ? ' 있습니다' : '')); }
+  }
+  texts.push(out.join('\n'));
+}
+const linesOf = (t, base) => {
+  const raw = L.split(t), out = raw.map(() => '0');
+  L.read(t, { today: D.today(), base, cats: M.CATS, work: [540, 1080] }).forEach((x) => {
+    x.more.forEach((k) => { out[k] = '3 ' + (x.at + 1); });
+    out[x.at] = x.day !== null ? '2 ' + D.str(x.day) : '1 ' + (x.on ? '+' : '-') + (x.r.title ? ' ' : '? ') + text(M.normalize({ ...x.r, title: x.r.title || M.CATS.find((c) => c.id === x.r.cat).name }));
+  });
+  return out.join('\n');
+};
+const many = texts.map((t, i) => { const base = D.today() + (i % 3 ? 0 : 6); return { text: t, base: D.str(base), want: t ? linesOf(t, base) : '' }; });      // 빈 글: 매크로에는 한 줄도 없는 것으로 간다
 
 /* ── 되풀이 · 차례 · 놓는 자리 ── */
 clock('2026-12-30', 9, 0);
@@ -74,13 +103,20 @@ for (const it of items.slice(0, 200)) {
 const dates = [];
 for (let n = D.make(2024, 12, 20); n <= D.make(2032, 1, 10); n++) { const e = serial(n); dates.push(`${e} ${D.dow(n)} ${D.weekNo(n).w} ${D.str(D.addMonths(n, 1))} ${D.str(D.addMonths(n, -13))} ${D.holiday(n)}`); if (e % 3 === 0) n += 2; }
 
+/* ── 미루기 ── */
+const later = {};
+for (const now of ['2026-12-30', '2027-01-01', '2027-02-05', '2027-02-28']) {
+  clock(now, 9, 0); const t = D.today();
+  later[now] = { now: serial(t) + .375, want: Array.from({ length: 80 }, (_, i) => { const n = t - 20 + i; return D.str(n) + M.later(n, t).map((x) => ' ' + D.str(x.day) + ' ' + x.label).join(''); }) };
+}
+
 /* ── 파일 ── */
 clock('2026-12-30', 9, 0);
 const cats = M.CATS.slice(), stampAt = (i) => new Date(2026, 11, 1, 8, i % 60, i % 50).getTime();
 const kept = items.slice(0, 120).map((it, i) => ({ ...it, updatedAt: stampAt(i), createdAt: i + 1, title: i % 9 === 0 ? '=합계 "' + i + '", 확인' : it.title, place: i % 7 === 0 ? '본사, 12층' : '' }));
 const csv = F.write(kept, cats);
 
-const out = { read, items: items.map((it) => text(it)), itemsWant: items.map((it) => text(it, '|' + (it.repeat ? M.repeatText(it) : ''))), spans: spans.map(([a, b]) => ({ a, b, want: days(a, b) })), edits, dates, now: serial(today) + .375,
+const out = { read, many, items: items.map((it) => text(it)), itemsWant: items.map((it) => text(it, '|' + (it.repeat ? M.repeatText(it) : ''))), spans: spans.map(([a, b]) => ({ a, b, want: days(a, b) })), edits, dates, later, now: serial(today) + .375,
   sample: globalThis.CalSample.make(today).map((it) => text(it)), csv, csvItems: kept.map((it) => text(it)) };
 fs.writeFileSync(process.argv[2], JSON.stringify(out));
-console.log(`문장 ${Object.values(read).reduce((a, r) => a + r.lines.length, 0)} · 일정 ${items.length} · 고치기 ${edits.length} · 날짜 ${dates.length}`);
+console.log(`문장 ${Object.values(read).reduce((a, r) => a + r.lines.length, 0)} · 여러 줄 ${many.length} · 일정 ${items.length} · 고치기 ${edits.length} · 날짜 ${dates.length}`);

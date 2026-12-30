@@ -1,5 +1,6 @@
 """LibreOffice로 시험용 통합 문서를 열어 매크로를 돌린다 (진짜 엑셀 대신 쓰는 것이라 완전히 같지는 않다)"""
 import pathlib
+import socket
 import subprocess
 import sys
 import tempfile
@@ -30,15 +31,31 @@ def shapes():
     return s
 
 
-class Office:
-    """with Office(port) as o: o.call('TestRead', …)"""
+def many():
+    """modLines에서 한 번에 읽는 줄 수만 줄여서 — 이백 줄을 읽는 데 여기서는 이십 초가 걸린다"""
+    s = (HERE.parent / 'vba' / 'modLines.bas').read_text('ascii')
+    what = 'LINES_MAX As Long = 200'
+    if s.count(what) != 1:
+        raise ValueError('modLines에 없거나 여러 번 나온다: ' + what)
+    return s.replace(what, 'LINES_MAX As Long = 40')
 
-    def __init__(self, port=2100, book=None):
-        self.port, self.tmp = port, tempfile.TemporaryDirectory(prefix='workcal-')
+
+def free():
+    """비어 있는 포트 하나 — 시험 여럿을 한꺼번에 돌려도 서로 부딪치지 않게"""
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0))
+        return s.getsockname()[1]
+
+
+class Office:
+    """with Office() as o: o.call('TestRead', …)"""
+
+    def __init__(self, port=0, book=None):
+        self.port, self.tmp = port or free(), tempfile.TemporaryDirectory(prefix='workcal-')
         self.book = pathlib.Path(book) if book else pathlib.Path(self.tmp.name) / 'test.xlsm'
         if not book:
             swap = {'modDraw': (HERE / 'modDraw_lo.bas').read_text('ascii'),
-                    'modShape': shapes()}
+                    'modShape': shapes(), 'modLines': many()}
             build.build(self.book, extra=[('modTest', 'module', (HERE / 'modTest.bas').read_text('ascii'))], swap=swap)
 
     def __enter__(self):

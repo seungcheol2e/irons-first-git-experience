@@ -5,9 +5,10 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 
 const read = (rel) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8');
-for (const f of ['date', 'model', 'parse', 'file']) vm.runInThisContext(read('js/' + f + '.js'), { filename: f + '.js' });
-const { CalDate: D, CalModel: M, CalParse: P, CalFile: F } = globalThis;
+for (const f of ['date', 'model', 'parse', 'lines', 'file']) vm.runInThisContext(read('js/' + f + '.js'), { filename: f + '.js' });
+const { CalDate: D, CalModel: M, CalParse: P, CalLines: L, CalFile: F } = globalThis;
 const n = D.num, item = (o) => M.normalize({ title: '일정', ...o });
+const at = (c, fn) => { const was = D.now, [y, mo, d] = c.today.split('-').map(Number), [h, mi] = c.now.split(':').map(Number); D.now = () => new Date(y, mo - 1, d, h, mi); try { fn(); } finally { D.now = was; } };
 const days = (o, from, to) => M.starts(item(o), n(from), n(to)).map(D.str);
 
 test('날짜 — 번호로 바꿨다가 되돌려도 같고, 없는 날짜는 받지 않는다', () => {
@@ -116,18 +117,49 @@ test('끌어서 옮기기 — 시각 · 요일이 따라간다', () => {
   assert.deepEqual([m.date, m.start, m.endDate, m.end, m.days], ['2026-12-29', '23:00', '2026-12-30', '00:30', [2, 3]]);
 });
 
+test('미루기 — 지난 것과 오늘 것은 오늘에서, 앞으로 올 것은 그날에서', () => {
+  const to = (day, today) => M.later(n(day), n(today || '2026-12-30')).map((x) => x.label + ' ' + D.str(x.day).slice(5)).join(' · ');
+  assert.equal(to('2026-12-30'), '내일로 12-31 · 다음 주로 01-06');
+  assert.equal(to('2026-12-28'), '내일로 12-31 · 다음 주로 01-04');                       // 지난 월요일 것 → 다음 주 월요일
+  assert.equal(to('2026-12-31'), '월요일로 01-04 · 다음 주로 01-07');                     // 신정과 주말을 건너뛴다
+  assert.equal(to('2027-01-05'), '하루 뒤로 01-06 · 한 주 뒤로 01-12');
+  assert.equal(to('2027-01-08'), '월요일로 01-11 · 한 주 뒤로 01-15');
+  assert.equal(to('2026-12-30', '2027-01-08'), '월요일로 01-11 · 다음 주로 01-13');       // 금요일에 지난 것을 미루면
+  assert.equal(to('2027-01-09', '2027-01-09'), '월요일로 01-11 · 다음 주로 01-16');
+  assert.equal(to('2027-01-03', '2027-01-03'), '내일로 01-04 · 다음 주로 01-10');         // 일요일에서 다음 날은 월요일
+});
+
 test('빠른 입력 — 문장 표', () => {
-  const c = JSON.parse(read('tests/parse-cases.json')); const was = D.now;
-  const [y, mo, d] = c.today.split('-').map(Number), [h, mi] = c.now.split(':').map(Number);
-  D.now = () => new Date(y, mo - 1, d, h, mi);
-  try { for (const [text, want] of c.cases) { const got = P.read(text, {}); for (const k of Object.keys(want)) assert.deepEqual(got[k], want[k], text + ' → ' + k); } } finally { D.now = was; }
+  const c = JSON.parse(read('tests/parse-cases.json'));
+  at(c, () => { for (const [text, want] of c.cases) { const got = P.read(text, {}); for (const k of Object.keys(want)) assert.deepEqual(got[k], want[k], text + ' → ' + k); } });
+});
+
+/* 표에 적힌 모양으로 — '+ 팀 회의 · 1월 5일 화요일 · 10:00 – 11:00 · @본사 12층' */
+const line = (x) => {
+  if (x.day !== null) return '# ' + D.mdw(x.day);
+  const it = M.normalize({ ...x.r, title: x.r.title || '-' }), a = n(it.date), b = n(it.endDate), o = M.occurrences([it], a, a)[0];
+  return (x.on ? '+ ' : '- ') + [it.title, D.mdw(a) + (b > a ? ' – ' + D.mdw(b) : ''), M.timeText(o), it.repeat && M.repeatText(it), it.kind === 'todo' && '할 일', it.place && '@' + it.place].filter(Boolean).join(' · ');
+};
+test('여러 건 — 붙여 넣은 글 표', () => {
+  const c = JSON.parse(read('tests/lines-cases.json')), ctx = { today: n(c.today), base: n(c.today), cats: M.CATS, work: [540, 1080] };
+  at(c, () => { for (const k of c.cases) assert.deepEqual(L.read(k.text.join('\n'), ctx).map(line), k.want, k.name); });
+});
+
+test('여러 건 — 고른 날 · 줄 바꿈 · 길이', () => {
+  const ctx = { today: n('2026-12-30'), base: n('2027-02-10'), cats: M.CATS, work: [540, 1080] }, got = (s) => L.read(s, ctx).map(line);
+  assert.deepEqual(got('10시 팀 회의\r\n\r\n1/5 점검\r면담 3시'), ['+ 팀 회의 · 2월 10일 수요일 · 10:00 – 11:00', '+ 점검 · 1월 5일 화요일 · 종일', '+ 면담 · 2월 10일 수요일 · 15:00 – 16:00']);
+  assert.deepEqual(got(''), []); assert.deepEqual(got(' \n\t\n- \n'), []); assert.deepEqual(got(null), []);
+  assert.equal(L.read('1/5 회의\n'.repeat(500), ctx).length, L.MAX);
+  assert.ok(read('excel/vba/modLines.bas').includes('LINES_MAX As Long = ' + L.MAX) && JSON.parse(read('excel/texts.json'))['many.rest'].startsWith(L.MAX + '줄'), '엑셀판이 한 번에 읽는 줄 수');
+  const t0 = Date.now(); L.read(('1월 5일(화) 오후 3시부터 5시까지 @본사 12층 아주 긴 제목의 회의 '.repeat(8) + '\n').repeat(L.MAX), ctx); assert.ok(Date.now() - t0 < 2500, '오래 걸린다');
+  for (const t of ['\t\t\t', '날짜\t내용', '장소:', '일시:', '[]', '①②③', '😀😀', '(((((\n)))))', '-----\n=====', '1.\n2.\n3.', '월\n화\n수', '[가] [오후 3:12]', '\u0000\u0001', '제목:\n장소:\n일시:']) assert.doesNotThrow(() => L.read(t, ctx), t);
 });
 
 test('빠른 입력 — 엑셀판도 같은 정규식을 같은 차례로 쓴다', () => {
-  const raw = JSON.parse(read('excel/texts.json')), parts = Object.keys(raw).filter((k) => k[0] === '{'), code = read('js/parse.js');
+  const raw = JSON.parse(read('excel/texts.json')), parts = Object.keys(raw).filter((k) => k[0] === '{'), code = read('js/parse.js') + read('js/lines.js');
   const full = (s) => { for (let i = 0; i < 3; i++) for (const k of parts) s = s.split(k).join(raw[k]); return s; };
   const plain = Object.keys(raw).filter((k) => k.startsWith('rx.') && (!/^rx\.[nrdtbp]\d/.test(k) || code.includes('/' + raw[k] + '/')) && k !== 'rx.todo');
-  for (const k of plain) assert.ok(code.includes('/' + full(raw[k]) + '/'), k + ' 가 parse.js에 없다');
+  for (const k of plain) assert.ok(code.includes('/' + full(raw[k]) + '/'), k + ' 가 parse.js · lines.js에 없다');
   const excel = Object.keys(raw).filter((k) => /^rx\.[nrdtbp]\d/.test(k) && !plain.includes(k)).map((k) => full(raw[k])), Was = globalThis.RegExp;
   const used = (text) => {
     const list = []; globalThis.RegExp = new Proxy(Was, { construct(T, a) { if (!list.includes(a[0])) list.push(a[0]); return new T(...a); } });

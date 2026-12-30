@@ -95,7 +95,7 @@ Public Sub ShapesLoad()
         mTop(k) = -1
         mCorner(k) = -1
     Next k
-    For Each s In ThisWorkbook.Worksheets(SH_CAL).Shapes
+    For Each s In SheetAt(SH_CAL).Shapes
         k = NumberOf(s.Name)
         If k > 0 Then
             Set mObj(k) = s

@@ -150,13 +150,14 @@ def settings(st):
     name, mid = st.get(size=10.5, border=LINE), dict(size=10.5, fill=design.FIELD, border={'bottom': 'FFFFFF', 'top': 'FFFFFF'}, locked=False)
     for c, t in ((2, '화면'), (3, None), (5, '분류'), (6, None), (7, None), (9, '공휴일 · 회사 휴일'), (10, None)):
         p.put(4, c, t, head)
-    rows = [('포인트 색', '파랑', ['파랑', '초록']), ('한 주의 시작', '일요일', ['일요일', '월요일']), ('몇 주차인지 보기', '켬', ['켬', '끔']), ('출근 시각', 9 / 24, None), ('퇴근 시각', 18 / 24, None), ('적을 때마다 파일 저장', '켬', ['켬', '끔'])]
+    rows = [('포인트 색', '파랑', ['파랑', '초록']), ('한 주의 시작', '일요일', ['일요일', '월요일']), ('몇 주차인지 보기', '켬', ['켬', '끔']), ('출근 시각', 9 / 24, None), ('퇴근 시각', 18 / 24, None), ('적을 때마다 파일 저장', '켬', ['켬', '끔']), ('하루에 한 번 백업', '켬', ['켬', '끔'])]
     for i, (t, v, items) in enumerate(rows):
         r = 6 + i
         p.put(r, 2, t, name)
         p.put(r, 3, v, st.get(h='center', fmt=TIME if items is None else '@', **mid))
         if items:
             p.check(f'C{r}', items)
+    p.put(13, 2, '아직 남긴 백업이 없습니다', st.get(size=9, color='6E6E73'))          # modBackup이 고쳐 적는다
     for c, t, s in ((5, '이름 (최대 12개)', left), (6, '색', centre), (9, '날짜', centre), (10, '이름', left)):
         p.put(5, c, t, s)
     hidden = st.get(size=8, color='FFFFFF')
@@ -176,13 +177,47 @@ def settings(st):
         d, n = days[i] if i < len(days) else (None, None)
         p.put(r, 9, d, st.get(h='center', fmt='[$-412]yyyy\\-mm\\-dd\\ \\(aaa\\)', **mid))
         p.put(r, 10, n, st.get(indent=1, fmt='@', **mid))
-    notes = ['2027년까지는 발표된 월력요항과 같고, 2028년부터는', '지금 법으로 셈한 예상입니다. 임시공휴일이나 회사 휴일은', '표의 아래 빈 줄에 적어 넣으면 됩니다.', '', '자판 — PageUp · PageDown 앞뒤로, Insert 새 일정,', 'Ctrl+Enter 저장, Esc 창 닫기, Ctrl+Z 되돌리기']
+    notes = ['2027년까지는 발표된 월력요항과 같고, 2028년부터는', '지금 법으로 셈한 예상입니다. 임시공휴일이나 회사 휴일은', '표의 아래 빈 줄에 적어 넣으면 됩니다.', '',
+             '백업 — 그날 처음 열 때, 이 파일 옆의 ‘(파일 이름) 백업’', '폴더에 사본을 남깁니다. 열 개가 넘으면 오래된 것부터', '지웁니다. 되살리려면 사본을 그 폴더 밖으로 옮겨서 여세요.', '',
+             '자판 — PageUp · PageDown 앞뒤로, Insert 새 일정,', 'Ctrl+Enter 저장, Esc 창 닫기, Ctrl+Z 되돌리기']
     for i, t in enumerate(notes):
         p.put(20 + i, 2, t, st.get(size=9, color='6E6E73'))
     p.view = 'showGridLines="0" showRowColHeaders="0"'
     p.panes = '<pane ySplit="5" topLeftCell="A6" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="C6" sqref="C6"/>'
     p.tail = '<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="portrait" fitToHeight="0"/>'
     p.drawing = head_shapes(cols, [45, 24, 58, 32, 22], 24, [('sback', 'month', '달력으로', 112, True), ('sout', 'out', '파일로 내보내기', 150, False), ('sinto', 'into', '파일에서 가져오기', 160, False)])
+    return p
+
+
+def many(st, texts):
+    """여러 건 한꺼번에 — 회색 칸에 붙여 넣은 글을 modMany가 읽어 오른쪽에 적는다 (모양도 붙여 넣을 때마다 modMany가 다시 입힌다)"""
+    p = book.Page('여러 건')
+    widths = [370, 72, 262, 230, 74, 140, 180, 40, 40]
+    line = dict(size=10, fmt='@', border=LINE, locked=False, indent=1)
+    for i, px in enumerate(widths, 1):
+        p.cols.append((i, i, book.width(px), st.get(**{**line, **{1: dict(fill=design.FIELD), 2: dict(fill=design.FIELD, h='center', indent=0)}.get(i, {})}), i > 7))
+    p.row(1, 34)
+    p.row(2, 18)
+    p.row(3, 43.5)
+    p.row(4, 24)
+    plain = st.get()
+    for r in (1, 2, 3):
+        p.row(r, p.rows[r][0], plain)
+        for c in range(1, len(widths) + 1):
+            p.put(r, c, None, plain)
+    p.put(1, 1, texts['many.title'], st.get(size=18, bold=True, indent=1))
+    p.put(2, 1, texts['many.note'], st.get(size=9.5, color='6E6E73', indent=1))
+    p.put(2, 6, texts['many.free'], st.get(size=9.5, color='6E6E73', h='right'))
+    p.put(2, 7, None, st.get(size=10, fill=design.FIELD, fmt='[$-412]yyyy\\-mm\\-dd\\ \\(aaa\\)', h='center', locked=False))
+    for c, t in enumerate(texts['many.heads'].split('|'), 1):
+        p.put(4, c, t, st.get(size=10, bold=True, color='3A3A3C', fill='EEF0F4', border={'bottom': 'D5D8E0'}, **(dict(h='center') if c == 2 else dict(indent=1))))
+    for i, t in enumerate(texts['many.help'].split('|')):
+        p.put(5 + i, 3, t, st.get(**{**line, 'color': '6E6E73'}))
+    p.check('B5:B3004', texts['many.kinds'].split('|'))
+    p.view = 'showGridLines="0" showRowColHeaders="0"'
+    p.panes = '<pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A5" sqref="A5"/>'
+    p.tail = '<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToHeight="0"/>'
+    p.drawing = head_shapes(widths, [45, 24, 58, 32, 22], 12, [('msave', 'check', texts['many.save0'], 124, True), ('mback', 'month', '달력으로', 112, False), ('mtodo', 'list', texts['many.todo'], 130, False), ('mclear', 'x', texts['many.clear'], 98, False)])
     return p
 
 
@@ -211,7 +246,7 @@ def load_texts():
 
 
 def modules(extra=()):
-    mods = [('ThisWorkbook', 'workbook', (HERE / 'vba' / 'ThisWorkbook.cls').read_text('ascii'))] + [(f'Sheet{i}', 'sheet', '') for i in range(1, 6)]
+    mods = [('ThisWorkbook', 'workbook', (HERE / 'vba' / 'ThisWorkbook.cls').read_text('ascii'))] + [(f'Sheet{i}', 'sheet', '') for i in range(1, 7)]
     for f in sorted((HERE / 'vba').glob('*.bas')):
         mods.append((f.stem, 'module', f.read_text('ascii')))
     return mods + list(extra)
@@ -221,11 +256,11 @@ def build(out=OUT, extra=(), swap=None):
     """extra = 시험할 때만 더하는 모듈 · swap = 시험할 때 바꿔 끼우는 모듈 {이름: 소스}"""
     st = book.Styles()
     cal, names = calendar(st)
-    texts = {**load_texts(), 'fit.cols': '|'.join(map(str, design.COLS)), 'fit.rows': '|'.join(map(str, design.ROWS)),
+    texts = {**load_texts(), 'font': book.FONT, 'fit.cols': '|'.join(map(str, design.COLS)), 'fit.rows': '|'.join(map(str, design.ROWS)),
              'cell.keys': '|'.join(k[3:] for k in names if k.startswith('in_')), 'cell.at': '|'.join(v.split('!')[1].replace('$', '') for k, v in names.items() if k.startswith('in_'))}
     dat, more = data(st)
     names.update(more)
-    pages = [cal, dat, settings(st), *hidden(st, texts, cal.drawing.items)]
+    pages = [cal, dat, settings(st), many(st, texts), *hidden(st, texts, cal.drawing.items)]      # 이 차례가 매크로의 SH_… 번호다 (modStore)
     mods = [(n, k, (swap or {}).get(n, s)) for n, k, s in modules(extra)]
     book.write(out, pages, st, names, ovba.project(mods), '업무 캘린더')
     return len(cal.drawing.items)

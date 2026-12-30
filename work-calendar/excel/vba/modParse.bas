@@ -38,14 +38,13 @@ Private g(1 To 6) As String              ' the groups of the match being rewritt
 Private was As String                    ' and all of it
 Private leaveIt As Boolean
 
-' freeDay: the day to use when the line has none. The result goes to slot READ1
-Public Sub ReadLine(ByVal text As String, ByVal freeDay As Long, ByVal workFrom As Long, ByVal workTo As Long)
+' freeDay: the day to use when the line has none; asToday: the day to read it on (0 = today). The result goes to slot READ1
+Public Sub ReadLine(ByVal text As String, ByVal freeDay As Long, ByVal workFrom As Long, ByVal workTo As Long, Optional ByVal asToday As Long = 0)
     Dim upto As Boolean, dueTime As Boolean, todo As Boolean, title As String, place As String, k1 As String, k2 As String, n As Long
-    today = TodayNo()
+    today = asToday
+    If today = 0 Then today = TodayNo()
     monday = WeekStart(today, 1)
     workEnd = workTo
-    mk1 = RawText("mark1")
-    mk2 = RawText("mark2")
     pRep = 0
     pDays = 0
     due = False
@@ -64,9 +63,12 @@ Public Sub ReadLine(ByVal text As String, ByVal freeDay As Long, ByVal workFrom 
     size = 0
     ln = " " & Left$(Tidied(text), 300) & " "
 
-    For n = 1 To 9                       ' other words for the same thing
+    For n = 1 To 7                       ' other words for the same thing
         Swap "n" & n
     Next n
+    Swap "n10"                           ' "weekly meeting (12th floor)"
+    Swap "n8"
+    Swap "n9"
     For n = 1 To 8                       ' repeats: the first that fits
         If pRep = 0 Then Swap "r" & n
     Next n
@@ -84,6 +86,7 @@ Public Sub ReadLine(ByVal text As String, ByVal freeDay As Long, ByVal workFrom 
     late = RxTest("rx.late", ln)
     Swap "b1"
     Swap "b2"
+    Swap "b17"                           ' "report (~1/15)"
     If pRep = 7 Then ln = Replace(ln, mk1 & "D", mk1 & "R", 1, 1)
     If pRep > 0 Then
         If Take("b3") Then               ' every month from the 5th to the 7th
@@ -200,7 +203,7 @@ Public Sub ReadLine(ByVal text As String, ByVal freeDay As Long, ByVal workFrom 
         Loop
     ElseIf dFrom = 0 Then
         dFrom = freeDay
-    ElseIf bare And tFrom >= 0 And dFrom = today And pRep = 0 Then
+    ElseIf bare And tFrom >= 0 And dFrom = TodayNo() And pRep = 0 Then
         If tFrom <= NowMin() Then        ' today's weekday, but the time has passed: next week
             dFrom = dFrom + 7
             If dTo > 0 Then dTo = dTo + 7
@@ -245,8 +248,10 @@ Public Sub ReadLine(ByVal text As String, ByVal freeDay As Long, ByVal workFrom 
 End Sub
 
 ' One space for every kind of gap, plain dashes and colons
-Private Function Tidied(ByVal s As String) As String
+Public Function Tidied(ByVal s As String) As String
     Dim i As Long, v As Variant
+    mk1 = RawText("mark1")
+    mk2 = RawText("mark2")
     For Each v In Split("9 10 11 12 13 160 8192 8193 8194 8195 8196 8197 8198 8199 8200 8201 8202 8232 8233 8239 12288 65279", " ")
         s = Replace(s, ChrW(CLng(v)), " ")
     Next v
@@ -482,6 +487,8 @@ Private Function PlainWords(ByVal key As String) As String
         PlainWords = g(1) & g(2) & Msg("w.day") & "~" & g(3) & Msg("w.day")
     Case "n9"                            ' Mondays at ten
         PlainWords = " " & Msg("w.week") & " " & g(1) & g(2)
+    Case "n10"
+        PlainWords = " @" & g(1)
     End Select
 End Function
 
@@ -709,6 +716,8 @@ Private Function BoundWords(ByVal key As String) As String
         BoundWords = g(1) & " "
     Case "b2"                            ' before Friday, during today
         BoundWords = g(1) & Msg("w.until")
+    Case "b17"
+        BoundWords = g(1) & g(2) & Msg("w.until")
     Case "b16"                           ' said twice: gone. Another one: back to words
         n = CLng(g(2))
         BoundWords = " "

@@ -30,29 +30,31 @@ VBA = {k.lower(): v for k, v in {
     'InStrRev': (2, 4, LNG), 'Int': (1, 1, 'same'), 'IsEmpty': (1, 1, BOOL), 'IsError': (1, 1, BOOL), 'IsMissing': (1, 1, BOOL), 'IsNull': (1, 1, BOOL), 'IsNumeric': (1, 1, BOOL), 'IsArray': (1, 1, BOOL), 'Join': (1, 2, STR),
     'LCase$': (1, 1, STR), 'UCase$': (1, 1, STR), 'Left$': (2, 2, STR), 'Right$': (2, 2, STR), 'Mid$': (2, 3, STR), 'Len': (1, 1, LNG), 'LOF': (1, 1, LNG), 'LTrim$': (1, 1, STR), 'RTrim$': (1, 1, STR), 'Trim$': (1, 1, STR),
     'MsgBox': (1, 5, INT), 'Now': (0, 0, VAR), 'Replace': (3, 6, STR), 'RGB': (3, 3, LNG), 'Rnd': (0, 1, DBL), 'Split': (1, 4, VAR), 'StrConv': (2, 3, STR), 'Timer': (0, 0, DBL), 'UBound': (1, 2, LNG), 'LBound': (1, 2, LNG),
-    'Val': (1, 1, DBL), 'VarType': (1, 1, INT), 'Hex$': (1, 1, STR), 'Kill': (1, 1, None), 'Randomize': (0, 1, None), 'Space$': (1, 1, STR), 'String$': (2, 2, STR), 'Erl': (0, 0, LNG),
+    'Val': (1, 1, DBL), 'VarType': (1, 1, INT), 'Hex$': (1, 1, STR), 'Kill': (1, 1, None), 'MkDir': (1, 1, None), 'FileDateTime': (1, 1, VAR), 'Randomize': (0, 1, None), 'Space$': (1, 1, STR), 'String$': (2, 2, STR), 'Erl': (0, 0, LNG),
 }.items()}
 CONST = {k.lower(): v for k, v in {
     'vbCr': STR, 'vbLf': STR, 'vbCrLf': STR, 'vbTab': STR, 'vbString': INT, 'vbDate': INT, 'vbDouble': INT, 'vbUnicode': INT, 'vbFromUnicode': INT,
-    'xlCopy': LNG, 'xlCut': LNG, 'xlMinimized': LNG, 'xlNone': LNG, 'xlUnderlineStyleNone': LNG, 'xlUnlockedCells': LNG}.items()}
+    'vbBoolean': INT, **{k: LNG for k in 'xlCopy xlCut xlMinimized xlNone xlUnderlineStyleNone xlUnlockedCells xlLeft xlRight xlCenter xlEdgeBottom xlInsideHorizontal xlContinuous xlThin xlValidateList xlValidAlertWarning xlBetween xlClipboardFormatText'.split()}}.items()}
 GLOBAL = {'application': 'Application', 'thisworkbook': 'Workbook', 'activeworkbook': 'Workbook', 'activesheet': 'Worksheet', 'activewindow': 'Window', 'activecell': 'Range', 'err': 'ErrObject'}
 # 개체의 속성(p, 쓸 수 있으면 w) · 메서드(m): (종류, 최소 인자, 최대 인자, 형)
 W, P, M = 'w', 'p', 'm'
 MEMBERS = {
     'Application': {'ScreenUpdating': (W, 0, 0, BOOL), 'EnableEvents': (W, 0, 0, BOOL), 'DisplayAlerts': (W, 0, 0, BOOL), 'EnableCancelKey': (W, 0, 0, LNG), 'Caller': (P, 0, 1, VAR), 'OnKey': (M, 1, 2, None), 'OnUndo': (M, 2, 2, None), 'Intersect': (M, 2, 30, 'Range'),
-                    'CutCopyMode': (W, 0, 0, VAR), 'GetOpenFilename': (M, 0, 5, VAR), 'GetSaveAsFilename': (M, 0, 5, VAR), 'CountA': (M, 1, 30, VAR)},
-    'Workbook': {'Worksheets': (P, 0, 1, 'Worksheet'), 'Name': (P, 0, 0, STR), 'Path': (P, 0, 0, STR), 'ReadOnly': (P, 0, 0, BOOL), 'Save': (M, 0, 0, None), 'Saved': (W, 0, 0, BOOL)},
-    'Worksheet': {'Name': (W, 0, 0, STR), 'Range': (P, 1, 2, 'Range'), 'Cells': (P, 0, 2, 'Range'), 'Rows': (P, 0, 1, 'Range'), 'Columns': (P, 0, 1, 'Range'), 'UsedRange': (P, 0, 0, 'Range'), 'Shapes': (P, 0, 1, 'Shapes'),
-                  'Protect': (M, 0, 16, None), 'Unprotect': (M, 0, 1, None), 'Activate': (M, 0, 0, None), 'EnableSelection': (W, 0, 0, LNG), 'ScrollArea': (W, 0, 0, STR), 'Application': (P, 0, 0, 'Application')},
+                    'CutCopyMode': (W, 0, 0, VAR), 'GetOpenFilename': (M, 0, 5, VAR), 'GetSaveAsFilename': (M, 0, 5, VAR), 'CountA': (M, 1, 30, VAR), 'ClipboardFormats': (P, 0, 1, VAR), 'PathSeparator': (P, 0, 0, STR)},
+    'Workbook': {'Worksheets': (P, 0, 1, 'Worksheet'), 'Name': (P, 0, 0, STR), 'Path': (P, 0, 0, STR), 'ReadOnly': (P, 0, 0, BOOL), 'Save': (M, 0, 0, None), 'SaveCopyAs': (M, 1, 1, None), 'Saved': (W, 0, 0, BOOL)},
+    'Worksheet': {'Name': (W, 0, 0, STR), 'CodeName': (P, 0, 0, STR), 'Paste': (M, 0, 2, None), 'Range': (P, 1, 2, 'Range'), 'Cells': (P, 0, 2, 'Range'), 'Rows': (P, 0, 1, 'Range'), 'Columns': (P, 0, 1, 'Range'), 'UsedRange': (P, 0, 0, 'Range'), 'Shapes': (P, 0, 1, 'Shapes'),
+                  'ListObjects': (P, 0, 1, 'ListObjects'), 'Protect': (M, 0, 16, None), 'Unprotect': (M, 0, 1, None), 'Activate': (M, 0, 0, None), 'EnableSelection': (W, 0, 0, LNG), 'ScrollArea': (W, 0, 0, STR), 'Application': (P, 0, 0, 'Application')},
     'Range': {'Value': (W, 0, 1, VAR), 'Value2': (W, 0, 0, VAR), 'Cells': (P, 0, 2, 'Range'), 'Rows': (P, 0, 1, 'Range'), 'Columns': (P, 0, 1, 'Range'), 'Count': (P, 0, 0, LNG), 'Row': (P, 0, 0, LNG), 'Column': (P, 0, 0, LNG),
               'Width': (P, 0, 0, VAR), 'Height': (P, 0, 0, VAR), 'Left': (P, 0, 0, VAR), 'Top': (P, 0, 0, VAR), 'ColumnWidth': (W, 0, 0, VAR), 'Interior': (P, 0, 0, 'Interior'), 'Font': (P, 0, 0, 'Font'), 'Borders': (P, 0, 1, 'Borders'),
               'HorizontalAlignment': (W, 0, 0, VAR), 'VerticalAlignment': (W, 0, 0, VAR), 'IndentLevel': (W, 0, 0, VAR), 'WrapText': (W, 0, 0, VAR), 'Locked': (W, 0, 0, VAR), 'NumberFormat': (W, 0, 0, VAR), 'Merge': (M, 0, 1, None),
-              'Select': (M, 0, 0, None), 'ClearContents': (M, 0, 0, None), 'Delete': (M, 0, 1, None), 'Insert': (M, 0, 2, None)},
+              'Select': (M, 0, 0, None), 'ClearContents': (M, 0, 0, None), 'Delete': (M, 0, 1, None), 'Insert': (M, 0, 2, None), 'Clear': (M, 0, 0, None), 'UnMerge': (M, 0, 0, None), 'Worksheet': (P, 0, 0, 'Worksheet'), 'Areas': (P, 0, 0, 'Areas'),
+              'Formula': (W, 0, 0, VAR), 'HasFormula': (P, 0, 0, VAR), 'ShrinkToFit': (W, 0, 0, VAR), 'RowHeight': (W, 0, 0, VAR), 'Validation': (P, 0, 0, 'Validation'), 'Hyperlinks': (P, 0, 0, 'Hyperlinks'), 'FormatConditions': (P, 0, 0, 'FormatConditions'), 'ClearComments': (M, 0, 0, None)},
+    'Areas': {'Count': (P, 0, 0, LNG)}, 'ListObjects': {'Count': (P, 0, 0, LNG), 'Item': (P, 1, 1, 'ListObject')}, 'ListObject': {'Unlist': (M, 0, 0, None)}, 'FormatConditions': {'Delete': (M, 0, 0, None)}, 'Hyperlinks': {'Delete': (M, 0, 0, None)}, 'Validation': {'Delete': (M, 0, 0, None), 'Add': (M, 1, 5, None), 'ShowError': (W, 0, 0, BOOL)},
     'Font': {'Name': (W, 0, 0, VAR), 'Size': (W, 0, 0, VAR), 'Bold': (W, 0, 0, VAR), 'Italic': (W, 0, 0, VAR), 'Underline': (W, 0, 0, VAR), 'Strikethrough': (W, 0, 0, VAR), 'Color': (W, 0, 0, VAR)},
-    'Interior': {'Color': (W, 0, 0, VAR)}, 'Borders': {'LineStyle': (W, 0, 0, VAR)},
+    'Interior': {'Color': (W, 0, 0, VAR), 'Pattern': (W, 0, 0, VAR)}, 'Borders': {'LineStyle': (W, 0, 0, VAR), 'Weight': (W, 0, 0, VAR), 'Color': (W, 0, 0, VAR)},
     'Shapes': {'Count': (P, 0, 0, LNG), 'Item': (M, 1, 1, 'Shape')},
     'Shape': {'Name': (W, 0, 0, STR), 'Left': (W, 0, 0, DBL), 'Top': (W, 0, 0, DBL), 'Width': (W, 0, 0, DBL), 'Height': (W, 0, 0, DBL), 'Visible': (W, 0, 0, LNG), 'Fill': (P, 0, 0, 'FillFormat'), 'Line': (P, 0, 0, 'LineFormat'),
-              'TextFrame2': (P, 0, 0, 'TextFrame2'), 'Adjustments': (P, 0, 0, 'Adjustments')},
+              'TextFrame2': (P, 0, 0, 'TextFrame2'), 'Adjustments': (P, 0, 0, 'Adjustments'), 'Type': (P, 0, 0, LNG), 'TopLeftCell': (P, 0, 0, 'Range'), 'Delete': (M, 0, 0, None)},
     'FillFormat': {'ForeColor': (P, 0, 0, 'ColorFormat'), 'Transparency': (W, 0, 0, DBL)}, 'LineFormat': {'ForeColor': (P, 0, 0, 'ColorFormat')}, 'ColorFormat': {'RGB': (W, 0, 0, LNG)},
     'TextFrame2': {'TextRange': (P, 0, 0, 'TextRange2'), 'MarginTop': (W, 0, 0, DBL)}, 'TextRange2': {'Text': (W, 0, 0, STR), 'Font': (P, 0, 0, 'Font2')},
     'Font2': {'Bold': (W, 0, 0, LNG), 'StrikeThrough': (W, 0, 0, LNG), 'Fill': (P, 0, 0, 'FillFormat')}, 'Adjustments': {'Item': (W, 1, 1, DBL)},
@@ -242,7 +244,7 @@ class Checker:
     def params(self, m, n, s):
         out = []
         for t in self.pieces(s):
-            g = re.match(r'(Optional\s+)?(ByVal|ByRef)?\s*(\w+)(\(\))?\s+As\s+(\w+)$', t)
+            g = re.match(r'(Optional\s+)?(ByVal|ByRef)?\s*(\w+)(\(\))?\s+As\s+(\w+)(?:\s*=\s*(-?\d+|"[^"]*"|True|False))?$', t)
             if not g:
                 self.say(m.name, n, '인자를 읽지 못함: ' + t)
                 continue
@@ -253,7 +255,9 @@ class Checker:
                 self.say(m.name, n, f'배열 인자는 ByRef여야 한다: {p.name}')
             if p.byval and p.type.startswith('T') and p.type[1:2].isupper():
                 self.say(m.name, n, f'Type 인자는 ByRef여야 한다: {p.name}')
-            if p.optional and p.type != VAR:
+            if g.group(6) and not p.optional:
+                self.say(m.name, n, f'Optional이 아닌데 기본값이 있다: {p.name}')
+            if p.optional and p.type != VAR and not g.group(6):
                 self.note(m.name, n, f'빠졌는지 알 수 없는 Optional: {p.name}')
             if p.name.lower() in RESERVED:
                 self.say(m.name, n, f'예약어를 인자 이름으로 썼다: {p.name}')
@@ -1119,7 +1123,7 @@ def twice(what, names):
 
 if __name__ == '__main__':
     src, texts = sources()
-    c = Checker(src, {**texts, 'fit.cols': '', 'fit.rows': '', 'cell.keys': '', 'cell.at': ''})
+    c = Checker(src, {**texts, 'font': '', 'fit.cols': '', 'fit.rows': '', 'cell.keys': '', 'cell.at': ''})
     from make import design
     c.out += twice('글', [k for k, _ in json.loads((ROOT / 'texts.json').read_text('utf-8'), object_pairs_hook=list)])
     c.out += twice('도형', [i['name'] for i in design.calendar().items])

@@ -90,6 +90,56 @@ test('적던 것을 실수로 닫으면 다시 열 수 있다', async (open) => 
   await p.keyboard.press('n'); await p.keyboard.press('Escape'); await p.clock.runFor(7000); assert.ok(!(await p.locator('#toast.on').count()));   /* 빈 창은 조용히 닫힌다 */
 });
 
+const paste = (p, sel, text) => p.evaluate(({ sel, text }) => { const d = new DataTransfer(); d.setData('text/plain', text); document.querySelector(sel).dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, { sel, text });
+const got = (p) => p.locator('.got .row').evaluateAll((l) => l.map((b) => (b.getAttribute('aria-checked') === 'true' ? '+ ' : '- ') + b.querySelector('b').textContent + ' · ' + b.querySelector('small').textContent));
+const MAIL = '안녕하세요. 다음 주 일정 공유드립니다.\n\n1월 5일(화)\n- 10:00 팀 회의 (본사 12층)\n- 14:00~15:30 고객사 미팅\n1월 6일(수)\n- 부산 출장\n- 17시까지 견적서 제출\n\n감사합니다.';
+test('여러 건 — 받은 글을 붙여 넣으면 읽어 보여 주고, 고른 것만 한 번에 저장한다', async (open) => {
+  const p = await open(); await p.keyboard.press('n'); await p.click('#e-many'); await p.clock.runFor(400);
+  assert.equal(await p.textContent('.sheet.on h3'), '여러 건 한꺼번에 적기'); assert.equal(await p.evaluate(() => document.activeElement.id), 'm-text'); assert.ok(await p.locator('#m-save').isDisabled());
+  await p.fill('#m-text', MAIL);
+  assert.deepEqual(await got(p), ['+ 팀 회의 · 1월 5일 화요일 10:00 – 11:00 · 본사 12층 · 회의', '+ 고객사 미팅 · 1월 5일 화요일 14:00 – 15:30 · 회의', '+ 부산 출장 · 1월 6일 수요일 종일 · 출장', '+ 견적서 제출 · 1월 6일 수요일 17:00까지 할 일 · 업무']);
+  assert.equal(await p.textContent('#m-save'), '4건 저장'); assert.match(await p.textContent('.got .fold'), /빼 둔 줄 1/);
+  await p.click('.got .fold'); assert.equal((await got(p))[4], '- 감사합니다. · 1월 6일 수요일 종일 · 업무');
+  await p.locator('.got .row').nth(1).click(); assert.equal(await p.textContent('#m-save'), '3건 저장'); assert.match(await p.evaluate(() => document.activeElement.textContent), /고객사 미팅/, '누른 줄에 머문다');
+  await p.fill('#m-text', '1/4 시무식\n' + MAIL); assert.equal((await got(p)).filter((x) => x[0] === '-').length, 2, '글을 고쳐도 빼 둔 것은 그대로');
+  await p.click('#m-save'); await p.clock.runFor(400);
+  assert.deepEqual((await items(p)).map((x) => [x.title, x.kind, x.date, x.start, x.place]), [['시무식', 'event', '2027-01-04', '', ''], ['팀 회의', 'event', '2027-01-05', '10:00', '본사 12층'], ['부산 출장', 'event', '2027-01-06', '', ''], ['견적서 제출', 'todo', '2027-01-06', '17:00', '']]);
+  assert.match(await p.textContent('#toast'), /4건을 적었어요/); assert.match(await p.textContent('#day .big'), /14/); assert.equal(await p.textContent('#title'), '2027년 1월');
+  await undo(p); assert.equal((await items(p)).length, 0, '한 번에 되돌린다');
+});
+
+test('여러 건 — 제목 칸에 여러 줄을 붙여 넣어도 열린다 · 이미 있는 것 · 모두 할 일로 · 날짜 없는 줄', async (open) => {
+  const p = await open(); await add(p, '1/5 10시 팀 회의'); await p.keyboard.press('n'); await paste(p, '#e-title', '1/5 10시 팀 회의\n1/6 점검\n'); await p.clock.runFor(400);
+  assert.equal(await p.inputValue('#m-text'), '1/5 10시 팀 회의\n1/6 점검\n'); assert.notEqual(await p.evaluate(() => document.activeElement.id), 'm-text', '읽은 것을 자판이 가리지 않게');
+  assert.deepEqual((await got(p)).map((x) => x.slice(0, 7)), ['- 팀 회의 ', '+ 점검 · ']); assert.equal(await p.textContent('.got .tag'), '이미 있음'); await p.click('#m-save'); await p.clock.runFor(400); assert.equal((await items(p)).length, 2);
+  await p.keyboard.press('n'); await paste(p, '#e-title', '한 줄만'); assert.ok(await p.locator('#e-title').isVisible(), '한 줄이면 그대로 붙는다'); await p.keyboard.press('Escape'); await p.clock.runFor(400);
+  await cell(p, '1월 13일').dblclick(); await p.click('#e-many'); await p.clock.runFor(400); await p.fill('#m-text', '비품 신청\n메일 답장\n비품 신청'); assert.deepEqual(await got(p), ['+ 비품 신청 · 1월 13일 수요일 종일 · 업무', '+ 메일 답장 · 1월 13일 수요일 종일 · 업무', '+ 비품 신청 · 1월 13일 수요일 종일 · 업무']);
+  await p.locator('.got .row').nth(2).click(); assert.deepEqual((await got(p)).map((x) => x[0]), ['+', '+', '-'], '같은 줄이 둘이어도 누른 것만');
+  await p.click('.many .switch'); await p.fill('#m-date', '2027-01-15'); await p.locator('#m-date').blur(); assert.equal((await got(p))[0], '+ 비품 신청 · 1월 15일 금요일까지 할 일 · 업무');
+  /* 실수로 닫아도 이어서 */
+  await p.keyboard.press('Escape'); await p.clock.runFor(400); await undo(p); assert.deepEqual((await got(p)).map((x) => x[0]), ['+', '+', '-']); assert.equal(await p.inputValue('#m-date'), '2027-01-15');
+  await p.locator('#m-text').press('Control+Enter'); await p.clock.runFor(400); assert.deepEqual((await items(p)).slice(2).map((x) => [x.title, x.kind, x.date]), [['비품 신청', 'todo', '2027-01-15'], ['메일 답장', 'todo', '2027-01-15']]);
+});
+
+test('바로 하기 — 하나 더 · 내일로 · 다음 주로', async (open) => {
+  const p = await open(), tap = async (t) => { await p.click(`.quick button:has-text("${t}")`); await p.clock.runFor(400); }, labels = () => p.locator('.quick button').allTextContents();
+  await put(p, [{ id: 'a', title: '자료 준비', kind: 'todo', cat: 'work', date: '2026-12-28' }, { id: 'b', title: '점검', cat: 'work', date: '2026-12-30', start: '10:00', end: '11:30', place: '3층', memo: '열쇠' }, { id: 'w', title: '주간 회의', cat: 'meet', date: '2026-12-02', start: '14:00', end: '15:00', repeat: 'week', days: [3] }]);
+  const open1 = async (t) => { await p.locator('.ev', { hasText: t }).last().click(); await p.clock.runFor(400); };
+  await open1('자료 준비'); assert.deepEqual(await labels(), ['하나 더같은 내용으로', '내일로12월 31일 목', '다음 주로1월 4일 월']); await tap('내일로'); assert.match(await p.textContent('#toast'), /12월 31일 목요일\(으\)로 옮겼어요/); assert.equal((await items(p)).find((x) => x.id === 'a').date, '2026-12-31');
+  assert.equal(await p.textContent('#title'), '2026년 12월', '보던 자리에 머문다'); await undo(p); assert.equal((await items(p)).find((x) => x.id === 'a').date, '2026-12-28');
+  /* 고치던 것까지 함께 저장한다 */
+  await open1('점검'); await p.fill('#e-title', '설비 점검'); await tap('다음 주로'); let x = (await items(p)).find((y) => y.id === 'b'); assert.deepEqual([x.title, x.date, x.start, x.end, x.endDate, x.place, x.memo], ['설비 점검', '2027-01-06', '10:00', '11:30', '2027-01-06', '3층', '열쇠']);
+  /* 되풀이하는 것은 이번 것만 */
+  await open1('주간 회의'); await tap('내일로'); assert.match(await p.textContent('#toast'), /이번 것만 12월 31일 목요일 14:00/); let list = await items(p); assert.deepEqual(list.find((y) => y.id === 'w').skip, ['2026-12-30']); assert.deepEqual(list.filter((y) => y.title === '주간 회의' && y.id !== 'w').map((y) => [y.date, y.repeat, y.start]), [['2026-12-31', '', '14:00']]); await undo(p); assert.equal((await items(p)).length, 3);
+  await open1('주간 회의'); await p.selectOption('#e-repeat', 'week2'); assert.deepEqual(await p.locator('.quick button').evaluateAll((l) => l.map((b) => b.disabled)), [false, true, true], '되풀이를 고치는 중에는 미루지 못한다'); await p.keyboard.press('Escape'); await p.clock.runFor(400);
+  /* 하나 더 — 내용은 같고 되풀이는 빼고, 새로 적는 창에서 고쳐 저장한다 */
+  await open1('주간 회의'); await tap('하나 더'); assert.equal(await p.textContent('.sheet.on h3'), '하나 더 적기'); assert.equal(await p.inputValue('#e-title'), '주간 회의'); assert.equal(await p.inputValue('#e-repeat'), ''); assert.equal(await p.locator('.quick').count(), 0); await p.fill('.edit input[type=date] >> nth=0', '2027-01-08'); await p.click('#e-save'); await p.clock.runFor(400);
+  x = (await items(p)).find((y) => y.date === '2027-01-08'); assert.deepEqual([x.title, x.start, x.end, x.repeat, x.cat], ['주간 회의', '14:00', '15:00', '', 'meet']); assert.equal((await items(p)).length, 4);
+  /* 앞으로 올 것은 그날에서 센다 · 끝낸 할 일에는 미루기가 없다 */
+  await cell(p, '1월 8일').click(); await p.click('#day .row-main'); assert.deepEqual((await labels()).slice(1), ['월요일로1월 11일 월', '한 주 뒤로1월 15일 금']); await p.fill('.edit input[type=date] >> nth=0', '2027-01-12'); assert.deepEqual((await labels()).slice(1), ['하루 뒤로1월 13일 수', '한 주 뒤로1월 19일 화'], '날짜를 고치면 따라간다'); await p.keyboard.press('Escape'); await p.clock.runFor(7000);
+  await p.keyboard.press('t'); await p.evaluate(() => { const it = CalStore.get('a'); CalStore.apply({ put: [CalModel.toggleDone(it, it.date)], del: [] }); }); await open1('자료 준비'); assert.deepEqual(await labels(), ['하나 더같은 내용으로']);
+});
+
 test('앱이 새 판으로 바뀌어 화면이 새로 열려도 보던 자리와 적던 창이 이어진다', async (open) => {
   const hot = (d) => { window.claude = { use: () => Promise.resolve(null), hot: { snapshot: (fn) => { window.__snap = fn; }, ready: (fn) => { fn(d || {}); } } }; };
   const snap = (p) => p.evaluate(() => JSON.parse(JSON.stringify(window.__snap())));
@@ -107,6 +157,9 @@ test('앱이 새 판으로 바뀌어 화면이 새로 열려도 보던 자리와
   await p.keyboard.press('Escape'); await p.clock.runFor(400);
   await p.evaluate(() => CalEdit.resume({ today: CalDate.today(), now: CalDate.today() * 1440 + 652, day: CalDate.today(), cats: CalStore.cats(), prefs: CalStore.prefs(), cat: (id) => CalStore.cats().find((x) => x.id === id), commit: () => {} }, { id: 'a', on: '2027-02-09', raw: '정기 점검 (연기)', plain: true, hand: {}, form: { kind: 'event', title: '정기 점검', cat: 'work', allDay: false, date: '2027-02-09', start: '13:00', endDate: '2027-02-09', end: '14:00', repeat: 'week', days: [2], until: '', place: '', memo: '' } }));
   assert.equal(await p.textContent('.sheet h3'), '일정'); assert.equal(await p.inputValue('#e-title'), '정기 점검 (연기)'); assert.equal((await snap(p)).draft.on, '2027-02-09');
+  /* 여러 건을 적던 창도 */
+  await p.keyboard.press('Escape'); await p.clock.runFor(400); await p.keyboard.press('n'); await p.click('#e-many'); await p.fill('#m-text', '1/5 점검\n1/6 면담'); await p.locator('.got .row').first().click();
+  const r = await open({ init: hot, arg: await snap(p), examples: true }); assert.equal(await r.inputValue('#m-text'), '1/5 점검\n1/6 면담'); assert.deepEqual((await got(r)).map((x) => x[0]), ['-', '+']);
 });
 
 test('날짜와 시각을 자판으로 친다 — 치는 동안의 값에 흔들리지 않는다', async (open) => {
@@ -257,7 +310,8 @@ const fake = (o) => {
   window.claude = { use: (n) => Promise.resolve(n === 'db' ? { collection: col } : n === 'user' ? { id: () => Promise.resolve((o && o.uid) === undefined ? 'u1' : o.uid) } : null) };
 };
 test('Claude 계정에 저장 — 올리고, 다른 기기에서 고친 것을 받고, 지운 것은 지운다', async (open) => {
-  const p = await open({ init: fake, arg: { slow: 150 }, examples: true }); assert.equal(await p.locator('.ev').count(), 0, '답을 기다리는 동안 예시를 넣지 않는다'); assert.match(await p.textContent('#note'), /불러오고 있어요/); await p.clock.runFor(200); await p.waitForFunction(() => CalStore.where() === 'cloud'); assert.ok(await p.locator('.ev').count() > 10);
+  const p = await open({ init: fake, arg: { slow: 5000 }, examples: true }); assert.equal(await p.locator('.ev').count(), 0, '답을 기다리는 동안 예시를 넣지 않는다'); assert.match(await p.textContent('#note'), /불러오고 있어요/); await p.clock.runFor(5000);     /* 화면의 시계는 저절로도 흐르므로, 컴퓨터가 바빠도 답보다 먼저 볼 수 있게 넉넉히 */
+  await p.waitForFunction(() => CalStore.where() === 'cloud'); assert.ok(await p.locator('.ev').count() > 10);
   const docs = () => p.evaluate(() => Object.fromEntries(Object.entries(__db.docs).map(([k, v]) => [k, JSON.parse(v)]))); assert.deepEqual(await docs(), {}, '예시는 올리지 않는다');
   await add(p, '내일 10시 회의'); await p.clock.runFor(500); let d = await docs(); const id = Object.keys(d).find((k) => k !== 'prefs'); assert.equal(d[id].title, '회의'); assert.equal(d.prefs.prefs.example, false); assert.equal(await p.evaluate(() => CalStore.waiting()), 0);
   await p.evaluate(({ id, x }) => __db.set(id, { ...x, title: '임원 회의', updatedAt: x.updatedAt + 5 }), { id, x: d[id] }); assert.match(await p.textContent('.ev'), /임원 회의/);
@@ -292,8 +346,8 @@ for (const [w, hgt, touch] of [[320, 640, 1], [360, 740, 1], [390, 844, 1], [600
     const p = await open({ w, h: hgt, touch: !!touch, examples: true });
     const check = async (what) => { const r = await p.evaluate(() => { const cw = document.documentElement.clientWidth, out = [...document.querySelectorAll('#app *, #layer *')].filter((e) => { if (e.closest('.pick-row') || !e.offsetParent) return false; const b = e.getBoundingClientRect(); return b.width && (b.right > cw + 1 || b.left < -1); }).map((e) => e.className || e.tagName); return { over: document.documentElement.scrollWidth - cw, out: out.slice(0, 3) }; }); assert.ok(r.over <= 0 && !r.out.length, `${w}px ${what}: ${JSON.stringify(r)}`); };
     for (const t of ['month', 'week', 'list', 'todo']) { const b = p.locator(`.tabbar button[data-tab=${t}]`); if (!(await b.isVisible())) continue; await b.click(); await p.clock.runFor(50); await check(t); if (t === 'week') { for (const n of ['하루', '5일', '7일']) { await p.click(`.wbar .seg button:has-text("${n}")`); await check('주간 ' + n); } } }
-    await p.click(w >= 980 ? '#btn-new' : '#fab'); await p.keyboard.type('매주 월수금 10시 아주 긴 제목의 업무 협의와 진행 상황 공유 회의 @본사 12층 큰 회의실 가운데 자리'); await check('적는 창'); await p.click('.sheet-close'); await p.clock.runFor(400); await p.click('#btn-set'); await check('설정'); await p.click('.sheet-close'); await p.clock.runFor(400);
-    if (touch) { const small = await p.evaluate(() => [...document.querySelectorAll('.hbtn,.tabbar button,.fab,.tick,.row-main,.d,.tt-d,.seg button,.chip,.btn-add')].filter((e) => e.offsetParent && Math.min(e.offsetWidth, e.offsetHeight) < 30).map((e) => e.className + ' ' + e.offsetWidth + 'x' + e.offsetHeight)); assert.deepEqual(small.slice(0, 4), [], w + 'px'); }
+    await p.click(w >= 980 ? '#btn-new' : '#fab'); await p.keyboard.type('매주 월수금 10시 아주 긴 제목의 업무 협의와 진행 상황 공유 회의 @본사 12층 큰 회의실 가운데 자리'); await check('적는 창'); await p.click('#e-many'); await p.clock.runFor(400); await p.fill('#m-text', '1월 5일 화요일 오전 10시부터 오후 5시까지 아주 긴 제목의 업무 협의와 진행 상황 공유 회의 @본사 12층 큰 회의실 가운데 자리\n' + 'https://example.com/' + 'a'.repeat(120) + '\n1/6 점검'); await check('여러 건'); await p.click('#m-save'); await p.clock.runFor(400); const m = p.locator('.tabbar button[data-tab=month]'); if (await m.isVisible()) await m.click(); await p.clock.runFor(50); await check('긴 제목이 있는 하루'); await p.click('#day .row-main'); await p.clock.runFor(400); assert.equal(await p.locator('.quick button').count(), 3); await check('고치는 창'); await p.click('.sheet-close'); await p.clock.runFor(400); await p.click('#btn-set'); await check('설정'); await p.click('.sheet-close'); await p.clock.runFor(400);
+    if (touch) { const small = await p.evaluate(() => [...document.querySelectorAll('.hbtn,.tabbar button,.fab,.tick,.row-main,.d,.tt-d,.seg button,.chip,.btn-add,.quick button,.got button')].filter((e) => e.offsetParent && Math.min(e.offsetWidth, e.offsetHeight) < 30).map((e) => e.className + ' ' + e.offsetWidth + 'x' + e.offsetHeight)); assert.deepEqual(small.slice(0, 4), [], w + 'px'); }
   });
 }
 

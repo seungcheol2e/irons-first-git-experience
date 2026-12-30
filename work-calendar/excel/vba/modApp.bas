@@ -7,20 +7,26 @@ Public gDirty As Boolean                 ' something was changed that has to be 
 Public gTrouble As String                ' tests: the last error
 
 Private mBusy As Boolean
-Private mSaved As Boolean
+Private mSaved As Boolean                ' nothing was left to be stored before this action,
+Private mKept As Boolean                 ' ... and after the last one (what is typed into a cell has already changed that)
 Private mPainted As Double                ' when everything was drawn last (seconds of the day)
 Private mRoom As String                  ' the room in the window when the calendar was fitted to it, see RoomNow
 Private mDue As Boolean                  ' everything has to be drawn again before this is over
 Private mLook() As Variant               ' how the cells to type in look, see LearnLooks
 Private mAct As Long                     ' what the button of the message does: 1 undo, 2 open the form again
+Private mSay As String                   ' a message that waits until no other one is shown
 
 Public Function CalSheet() As Worksheet
-    Set CalSheet = ThisWorkbook.Worksheets(SH_CAL)
+    Set CalSheet = SheetAt(SH_CAL)
+End Function
+
+Private Function InFront(ByVal n As Long) As Boolean
+    If ActiveWorkbook Is Nothing Then Exit Function
+    If ActiveWorkbook.Name = ThisWorkbook.Name Then InFront = (ActiveSheet.Name = SheetAt(n).Name)
 End Function
 
 Private Function OnCalendar() As Boolean
-    If ActiveWorkbook Is Nothing Then Exit Function
-    If ActiveWorkbook.Name = ThisWorkbook.Name Then OnCalendar = (ActiveSheet.Name = CalSheet().Name)
+    OnCalendar = InFront(SH_CAL)
 End Function
 
 ' ---- before and after ----
@@ -35,6 +41,7 @@ Private Function Enter() As Boolean
     CalSheet().Unprotect
     If Not gReady Then Boot
     NewDay
+    KeepCopy
     If OnCalendar() And (mDue Or RoomNow() <> mRoom) Then FitScreen
     Enter = True
 End Function
@@ -48,11 +55,20 @@ Private Sub Leave()
     On Error Resume Next
     If gSample Then gDirty = False
     If gDirty And gAuto Then SaveNow
+    If mSay <> "" And OnCalendar() And Not IsShown(Ix("tbox")) Then
+        Toast mSay, 0
+        mSay = ""
+    End If
     Locked
-    If mSaved And Not gDirty Then ThisWorkbook.Saved = True      ' looking around is not a change
     Application.EnableEvents = True
     Application.ScreenUpdating = True
-    If CanUndo() Then OfferUndo Msg("ui.undo")               ' Ctrl+Z
+    If mSaved And Not gDirty Then ThisWorkbook.Saved = True      ' looking around is not a change
+    mKept = ThisWorkbook.Saved
+    If InFront(SH_MANY) Then             ' Ctrl+Z
+        If ManyCanUndo() Then OfferUndo Msg("many.undo"), "UndoMany"
+    ElseIf CanUndo() Then
+        OfferUndo Msg("ui.undo"), "UndoLast"
+    End If
     mBusy = False
 End Sub
 
@@ -135,7 +151,7 @@ Public Sub OpenApp()
     gReady = False
     If Not Enter() Then Exit Sub
     PickCell "quick"
-    Keys True
+    Keys SH_CAL
     Finish
     Exit Sub
 bad:
@@ -283,7 +299,10 @@ Private Sub Act(ByVal name As String)
             GoSheet SH_DATA
         End If
     Case "bset": GoSheet SH_SET
-    Case "dback", "sback": GoSheet SH_CAL
+    Case "dback", "sback", "mback": GoSheet SH_CAL
+    Case "msave": ManySave
+    Case "mtodo": ManyTodo
+    Case "mclear": ManyClear
     Case "dout", "sout": ExportFile
     Case "dinto", "sinto": ImportFile
     Case "bnew", "yadd": StartItem vDay, -1, False
@@ -452,6 +471,7 @@ End Sub
 
 Public Sub UndoLast()
     On Error GoTo bad
+    If InFront(SH_MANY) Then Exit Sub    ' (there Ctrl+Z means the lines)
     If Not Enter() Then Exit Sub
     HideGroup "toast"
     UndoNow
@@ -596,9 +616,14 @@ Public Sub Typed(ByVal Target As Range)
     If Not Enter() Then Exit Sub
     HideGroup "toast"
     If Hits(Target, "quick") Then
-        s = OneLine(CellText(Cel("quick").Value2), 300)
+        s = CellText(Cel("quick").Value2)
         Cel("quick").ClearContents
         Mend "quick"
+        If IsMany(s) Then
+            GoMany s, vDay, False
+            s = ""
+        End If
+        s = OneLine(s, 300)
         If s <> "" Then
             again = FormDrop()
             QuickAdd s
@@ -613,6 +638,11 @@ Public Sub Typed(ByVal Target As Range)
         If vFind <> "" Then vTab = 3
         PaintAll
         PickCell "find"
+        mSaved = mKept
+    ElseIf Hits(Target, "title") And FormIsNew() And IsMany(CellText(Cel("title").Cells(1, 1).Value2)) Then
+        s = CellText(Cel("title").Cells(1, 1).Value2)
+        Mend "title"
+        FormMany s
     ElseIf vForm = 1 Then
         v = Split(RawText("cells"), "|")
         For k = 0 To UBound(v)
@@ -629,39 +659,87 @@ bad:
     Leave
 End Sub
 
-' ---- the other two sheets ----
-Private Sub GoSheet(ByVal n As Long)
+' ---- the other sheets ----
+Public Sub GoSheet(ByVal n As Long)
     If n <> SH_CAL Then FormDrop
-    ThisWorkbook.Worksheets(n).Activate
-    Keys (n = SH_CAL)
+    SheetAt(n).Activate
+    Keys n
     If n = SH_CAL Then
         If mDue Or RoomNow() <> mRoom Then FitScreen
         CatchUp
+        PaintAll
+    ElseIf n = SH_MANY Then
+        CatchUp
+        ManyShown
     End If
 End Sub
 
-' What was typed on the other sheets shows up in the calendar
+' To the sheet for several items, with lines to begin with. n: the day for lines without one
+Public Sub GoMany(ByVal s As String, ByVal n As Long, ByVal todo As Boolean)
+    If s <> "" Then ManyAdd s, n, todo
+    GoSheet SH_MANY
+    If s = "" Then ManyExpect n, todo
+End Sub
+
+' What was typed on the other sheets counts from now on
 Private Sub CatchUp()
-    If gStale Then
-        FormClose
-        LoadAll
-        StartChange
-        PaintAccent
-        gDirty = True
-    End If
-    PaintAll
+    If Not gStale Then Exit Sub
+    FormClose
+    LoadAll
+    StartChange
+    PaintAccent
+    gDirty = True
 End Sub
 
 Public Sub SheetShown()
+    Dim many As Boolean
     On Error GoTo bad
-    Keys OnCalendar()
-    If Not OnCalendar() Then Exit Sub
-    If Not gStale And RoomNow() = mRoom Then
+    many = InFront(SH_MANY)
+    mKept = ThisWorkbook.Saved
+    Keys IIf(many, SH_MANY, IIf(OnCalendar(), SH_CAL, 0))
+    If many Then
+        If Application.CutCopyMode <> 0 Then                         ' (writing would forget the copied cells)
+            ManyExpect vDay, False
+            Exit Sub
+        End If
+    ElseIf Not OnCalendar() Then
+        Exit Sub
+    ElseIf Not gStale And RoomNow() = mRoom Then
         If Abs(Timer - mPainted) < 2 Then Exit Sub                   ' (just drawn: the file was opened)
-        If Application.CutCopyMode = xlCopy Then Exit Sub            ' (locking the sheet would forget the copied cells)
+        If Application.CutCopyMode = xlCopy Then Exit Sub            ' (so would locking the sheet)
     End If
     If Not Enter() Then Exit Sub
     CatchUp
+    If many Then
+        ManyShown
+    Else
+        PaintAll
+    End If
+    Finish
+    Exit Sub
+bad:
+    Failed Err.Number, Err.Description
+    Leave
+End Sub
+
+' Something was typed or pasted on the sheet for several items
+Public Sub ManyChanged(ByVal Target As Range)
+    On Error GoTo bad
+    If Not Enter() Then Exit Sub
+    CatchUp
+    ManyTyped Target
+    Finish
+    Exit Sub
+bad:
+    Failed Err.Number, Err.Description
+    Leave
+End Sub
+
+Public Sub UndoMany()
+    On Error GoTo bad
+    If Not InFront(SH_MANY) Then Exit Sub
+    If Not Enter() Then Exit Sub
+    ManyUndo
     Finish
     Exit Sub
 bad:
@@ -673,23 +751,17 @@ Public Sub OtherSheetTyped()
     If Not gQuiet Then gStale = True
 End Sub
 
-' ---- keys ---- only while the calendar is in front
-Public Sub Keys(ByVal isOn As Boolean)
-    If isOn Then
-        SetKey "{PGUP}", "KeyPrev"
-        SetKey "{PGDN}", "KeyNext"
-        SetKey "{INSERT}", "KeyNew"
-        SetKey "{ESC}", "KeyEsc"
-        SetKey "^~", "KeySave"
-        SetKey "^{ENTER}", "KeySave"
-    Else
-        SetKey "{PGUP}", ""
-        SetKey "{PGDN}", ""
-        SetKey "{INSERT}", ""
-        SetKey "{ESC}", ""
-        SetKey "^~", ""
-        SetKey "^{ENTER}", ""
-    End If
+' ---- keys ---- n: the sheet in front, 0 = another one
+Public Sub Keys(ByVal n As Long)
+    Dim save1 As String
+    If n = SH_CAL Or n = SH_MANY Then save1 = "KeySave"
+    SetKey "^~", save1
+    SetKey "^{ENTER}", save1
+    SetKey "{PGUP}", IIf(n = SH_CAL, "KeyPrev", "")
+    SetKey "{PGDN}", IIf(n = SH_CAL, "KeyNext", "")
+    SetKey "{INSERT}", IIf(n = SH_CAL, "KeyNew", "")
+    SetKey "{ESC}", IIf(n = SH_CAL, "KeyEsc", "")
+    SetKey "^v", IIf(n = SH_CAL, "KeyPaste", "")
 End Sub
 
 Public Sub KeyPrev()
@@ -705,7 +777,44 @@ Public Sub KeyNew()
 End Sub
 
 Public Sub KeySave()
-    If vForm = 1 Then TapOn "fsave"
+    If InFront(SH_MANY) Then
+        TapOn "msave"
+    ElseIf vForm = 1 Then
+        TapOn "fsave"
+    End If
+End Sub
+
+' Ctrl+V on the calendar. Several lines do not fit into a cell (Excel refuses them): they go to the sheet for that
+Public Sub KeyPaste()
+    Dim way As Long, n As Long, todo As Boolean
+    On Error GoTo bad
+    If PasteHere() Then Exit Sub         ' (what was pasted then arrives in Typed, or in ManyChanged)
+    If Not HasText() Then Exit Sub
+    If CursorIn(Cel("quick")) Then way = 1
+    If CursorIn(Cel("title")) And FormIsNew() Then way = 2
+    If way = 0 Then
+        If Not Enter() Then Exit Sub
+        Toast Msg("ui.nopaste"), 0
+        Finish
+        Exit Sub
+    End If
+    n = vDay
+    If way = 2 Then
+        n = FormDay()
+        todo = FormTodo()
+    End If
+    SheetAt(SH_MANY).Activate            ' (raises SheetShown)
+    ManyExpect n, todo
+    ManySelect
+    PasteHere
+    If way = 1 Then Exit Sub
+    If Not Enter() Then Exit Sub
+    FormDrop
+    Finish
+    Exit Sub
+bad:
+    Failed Err.Number, Err.Description
+    Leave
 End Sub
 
 Public Sub KeyEsc()
@@ -719,7 +828,7 @@ Public Sub KeyEsc()
 End Sub
 
 ' ---- files ----
-Private Sub Notice(ByVal s As String)
+Public Sub Notice(ByVal s As String)
     If OnCalendar() Or gNow > 0 Then
         Toast s, 0
     Else
@@ -801,10 +910,24 @@ Private Sub SaveNow()
     CalSheet().Unprotect
     Cover False
     If fine Then
-        ThisWorkbook.Saved = True
+        mSaved = True                    ' (Leave tells Excel, after the sheet is locked again)
+        gDirty = False
     Else
         Toast Msg("ui.notsaved"), 0
     End If
+End Sub
+
+' Once a day, before anything is changed: a copy of the file as it was until then
+Private Sub KeepCopy()
+    Dim path As String
+    On Error Resume Next
+    path = CopyDue(Not mSaved And Not mKept)
+    If path = "" Then Exit Sub
+    Cover True
+    Locked
+    mSay = StoreCopy(path)
+    CalSheet().Unprotect
+    Cover False
 End Sub
 
 Private Function SaveBook() As Boolean
@@ -834,7 +957,8 @@ Public Sub AfterSaving(ByVal fine As Boolean)
         CalSheet().Unprotect
         Cover False
         Locked
-        If fine Then ThisWorkbook.Saved = True
     End If
     Application.ScreenUpdating = True
+    If fine Then ThisWorkbook.Saved = True
+    mKept = ThisWorkbook.Saved
 End Sub

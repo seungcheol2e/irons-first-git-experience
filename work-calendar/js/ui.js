@@ -98,7 +98,7 @@
   if (vv) { vv.addEventListener('resize', fitKeyboard); vv.addEventListener('scroll', fitKeyboard); }
 
   var openSheets = [];
-  /* 창 — { title, body:Node, foot:[{ label, kind:'pri'|'danger'|'', icon, id, onClick(api) }], focus:'선택자', onClose } → { el, body, close, title(t) } */
+  /* 창 — { title, tool:{ label, icon, id, aria, onClick }(머리 오른쪽 단추), body:Node, foot:[{ label, kind:'pri'|'danger'|'', icon, id, onClick(api) }], focus:'선택자', onClose } → { el, body, close } */
   function openSheet(o) {
     hideToast();
     var prev = doc.activeElement, closed = false;
@@ -106,7 +106,7 @@
     var titleId = 'sh-' + Math.random().toString(36).slice(2, 8);
     var sheet = h('div', { class: 'sheet' + (o.cls ? ' ' + o.cls : ''), role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, tabindex: '-1' });
     var api = { el: sheet, body: null, close: close };
-    sheet.appendChild(h('div', { class: 'sheet-head' }, [h('h3', { id: titleId, text: o.title || '' }), btn('ibtn sheet-close', 'x', '', function () { close(); }, { 'aria-label': '닫기' })]));
+    sheet.appendChild(h('div', { class: 'sheet-head' }, [h('h3', { id: titleId, text: o.title || '' }), o.tool ? btn('chip', o.tool.icon, o.tool.label, o.tool.onClick, { id: o.tool.id, 'aria-label': o.tool.aria || o.tool.label }) : null, btn('ibtn sheet-close', 'x', '', function () { close(); }, { 'aria-label': '닫기' })]));
     api.body = sheet.appendChild(h('div', { class: 'sheet-body' }, [o.body]));
     if (o.foot && o.foot.length) {
       sheet.appendChild(h('div', { class: 'sheet-foot' }, o.foot.map(function (b) { return btn(b.kind || '', b.icon, b.label, function () { b.onClick(api); }, { id: b.id, 'aria-label': b.label || b.aria }); })));

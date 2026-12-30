@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   var doc = root.document, D = root.CalDate, M = root.CalModel, S = root.CalStore, U = root.CalUI, R = root.CalRows;
-  var Month = root.CalMonth, Week = root.CalWeek, Edit = root.CalEdit, h = U.h, $ = function (id) { return doc.getElementById(id); };
+  var Month = root.CalMonth, Week = root.CalWeek, Edit = root.CalEdit, Many = root.CalMany, h = U.h, $ = function (id) { return doc.getElementById(id); };
   var TABS = ['month', 'week', 'list', 'todo'];
 
   var v = { tab: 'month', day: D.today(), month: D.monthStart(D.today()), today: D.today(), allHours: false, showDone: false, find: '', cat: '', past: false, navAt: 0 };
@@ -151,11 +151,11 @@
   function carry() {
     var hot = root.claude && root.claude.hot, n = function (x) { return typeof x === 'number' && x > 0; };
     if (!hot || !hot.snapshot || !hot.ready) return;
-    hot.snapshot(function () { return { tab: v.tab, day: v.day, month: v.month, find: v.find, cat: v.cat, draft: Edit.draft() }; });
+    hot.snapshot(function () { return { tab: v.tab, day: v.day, month: v.month, find: v.find, cat: v.cat, draft: Edit.draft() || Many.draft() }; });
     hot.ready(function (d) {
       if (!d || TABS.indexOf(d.tab) < 0 || !n(d.day) || !n(d.month)) return;
       v.tab = d.tab; v.day = d.day; v.month = D.monthStart(d.month); v.find = d.find || ''; v.cat = d.cat || ''; render();
-      if (d.draft && d.draft.form && !U.busy()) Edit.resume(ctx(), d.draft);
+      if (d.draft && !U.busy()) { if (d.draft.form) Edit.resume(ctx(), d.draft); else if (d.draft.text) Many.open(ctx(), d.draft); }
     });
   }
 

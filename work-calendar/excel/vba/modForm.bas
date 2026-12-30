@@ -18,6 +18,7 @@ Private hCat As Boolean
 Private hRep As Boolean
 Private hPlace As Boolean
 Private fTouched As Boolean              ' something was changed since it was opened
+Private fCopy As Boolean                 ' a new item that began as a copy
 Private fCatAt As Long                   ' the first category on the page
 Private fCatTurn As Boolean              ' the page was just turned
 Private Const CAT_W As Double = 332      ' width of the two lines of categories,
@@ -73,8 +74,23 @@ Public Sub FormEdit(ByVal i As Long, ByVal onDay1 As Long)
     FormRead
 End Sub
 
+' A new item is being typed (not a copy of another one)
+Public Function FormIsNew() As Boolean
+    FormIsNew = (vForm = 1 And fItem = 0 And Not fCopy)
+End Function
+
+' For which day, and whether it is a to-do - without what was read from the title
+Public Function FormDay() As Long
+    FormDay = It(BASE1).d1
+End Function
+
+Public Function FormTodo() As Boolean
+    FormTodo = (It(FORM).todo And Not fRead)
+End Function
+
 Private Sub ClearHands()
     fTouched = False
+    fCopy = False
     hKind = False
     hWhen = False
     hCat = False
@@ -296,11 +312,21 @@ Private Function TimeFrom(ByVal v As Variant, ByVal after As Long) As Long
     If PHasTime Then TimeFrom = It(READ1).t2
 End Function
 
-' ---- a shape of the form was clicked ---- True: the form is finished with
+' ---- a shape of the form was clicked ----
 Public Sub FormTap(ByVal name As String)
     Dim n As Long, e As Long
     n = CLng(Val(Mid$(name, 3)))
     Select Case Left$(name, 2)
+    Case "fq"
+        If n = 1 Then
+            FormCopy
+        ElseIf Not hRep Then
+            FormLater n - 1
+        End If
+        Exit Sub
+    Case "fm"
+        FormMany fRaw
+        Exit Sub
     Case "fk"
         hKind = True
         It(BASE1).todo = (n = 2)
@@ -416,6 +442,7 @@ Public Sub FormAgain()
     fRaw = kRaw
     fPlain = kPlain
     fPre = kPre
+    fCopy = False
     hKind = (kHands Mod 2 = 1)
     hWhen = ((kHands \ 2) Mod 2 = 1)
     hCat = ((kHands \ 4) Mod 2 = 1)
@@ -426,11 +453,61 @@ Public Sub FormAgain()
     FormShow
 End Sub
 
+' Several items at once: what was typed goes along
+Public Sub FormMany(ByVal s As String)
+    Dim n As Long, todo As Boolean
+    n = FormDay()
+    todo = FormTodo()
+    FormClose
+    GoMany s, n, todo
+End Sub
+
+' ---- at once ---- one more of the same: a new item that still has to be given its day
+Private Sub FormCopy()
+    CopyItem FORM, BASE1
+    fRaw = It(FORM).title
+    fPlain = True
+    fPre = False
+    fItem = 0
+    fOn = 0
+    ClearHands
+    fCopy = True
+    It(BASE1).id = ""
+    It(BASE1).rep = 0
+    It(BASE1).days = 0
+    It(BASE1).till = 0
+    It(BASE1).skip = ""
+    It(BASE1).done = ""
+    FormRead
+    FormPaint
+    PickCell "d1"
+End Sub
+
+' Put off: n = 1 a day, 2 a week. What was typed goes along; of a repeat only this one is moved
+Private Sub FormLater(ByVal n As Long)
+    Dim gap As Long, s As String
+    If Not FormReady() Then Exit Sub
+    gap = LaterDay(It(FORM).d1, n) - It(FORM).d1
+    It(FORM).d1 = It(FORM).d1 + gap
+    It(FORM).d2 = It(FORM).d2 + gap
+    s = MdwText(It(FORM).d1)
+    If It(FORM).t1 >= 0 Then s = s & " " & HM(It(FORM).t1)
+    If It(fItem).rep > 0 Then s = Msg("ui.onlythis") & " " & s
+    StartChange
+    SaveItem fItem, fOn, FORM, 0
+    FormClose
+    Changed Msg("ui.movedto", s)
+End Sub
+
 ' ---- saving and deleting ----
-Public Sub FormSave()
+Private Function FormReady() As Boolean
     FormRead
     If It(FORM).title = "" Then It(FORM).title = CatName(CatNo(It(FORM).cat))
-    If Not Normalize(FORM) Then Exit Sub
+    FormReady = Normalize(FORM)
+End Function
+
+Public Sub FormSave()
+    If Not FormReady() Then Exit Sub
     If fItem = 0 Then
         FormWrite 2
     ElseIf SameItem(OLD1, FORM) Then
@@ -593,7 +670,9 @@ Public Sub FormPaint()
     todo = It(FORM).todo
     rep = It(FORM).rep
     timed = (todo Or Not It(FORM).allDay)
-    If fItem = 0 Then
+    If fCopy Then
+        s = Msg("ui.copyitem")
+    ElseIf fItem = 0 Then
         s = Msg("ui.newitem")
     ElseIf It(fItem).todo Then
         s = Msg("kind.todo")
@@ -601,6 +680,8 @@ Public Sub FormPaint()
         s = Msg("kind.event")
     End If
     Say Ix("ghead"), s
+    ShowIf Ix("fmany"), (fItem = 0 And Not fCopy)
+    PaintQuick
     CellField "title", fRaw, True
     Field "ft", True
     If fRaw = "" Then
@@ -711,6 +792,29 @@ Public Sub FormPaint()
         Place k, PinX(k), ShY(k), ShW(k), ShH(k)
         Show Ix("fdel")
     End If
+End Sub
+
+' "One more" and the two buttons to put it off, below the title of an item that is there already
+Private Sub PaintQuick()
+    Dim n As Long, k As Long, t As Long, last As Long, d As Long
+    If fItem > 0 Then last = 3
+    If last > 0 Then
+        If It(fItem).todo And IsDone(fItem, fOn) Then last = 1
+    End If
+    For n = 1 To 3
+        k = Ix("fq" & n)
+        t = Ix("fq" & n & "t")
+        ShowIf k, n <= last
+        ShowIf t, n <= last
+        If n > 1 And n <= last Then
+            d = LaterDay(It(FORM).d1, n - 1)
+            Say k, LaterText(It(FORM).d1, n - 1)
+            Say t, MdText(d) & " " & DowText(DowOf(d))
+            ' (while the repeat is being changed nobody could say which one is put off)
+            Ink k, IIf(hRep, PALE, INK1)
+            Ink t, IIf(hRep, PALE, MUTED)
+        End If
+    Next n
 End Sub
 
 Private Function LengthText() As String

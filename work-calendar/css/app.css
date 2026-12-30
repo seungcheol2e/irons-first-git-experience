@@ -114,6 +114,7 @@ button.pri,.row2 button,.btn-add,.sheet-foot button{display:flex;align-items:cen
 button.pri{color:#fff;background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,0) 55%),var(--ga);box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 1px 2px rgba(var(--ar),.2),0 6px 14px -8px rgba(var(--ar),.55)}
 button.pri:active{background:var(--ga-press);transform:scale(.985)}
 button.danger{background:var(--danger-bg);color:var(--danger)}
+button:disabled{opacity:.42;cursor:default}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)}
 .btn-add{width:100%;background:rgba(var(--ar),.09);color:var(--ga-ink)}
 .btn-add:active{background:rgba(var(--ar),.16)}
@@ -335,6 +336,25 @@ textarea{min-height:76px;padding:11px 12px;line-height:1.5;resize:vertical}
 .found span{flex:1;min-width:0}
 .found span b{color:var(--ink);font-weight:600}
 .found button{flex:none;min-height:30px;padding:0 11px;border:0;border-radius:var(--r-pill);background:rgba(255,255,255,.8);color:var(--ink2);font-size:12.5px;font-weight:600}
+/* 바로 하기 — 하나 더 · 내일로 · 다음 주로 */
+.quick{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--s2);margin-top:var(--s2)}
+.quick button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:50px;padding:4px;border:0;border-radius:var(--r-sm);background:rgba(var(--ar),.08);color:var(--ga-ink);white-space:nowrap}
+.quick b{font-size:14px;font-weight:600;letter-spacing:-.01em}
+.quick small{color:var(--muted);font-size:12px;font-weight:500;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.quick button:active{background:rgba(var(--ar),.16)}
+/* 여러 건 — 읽은 것을 한 줄씩. 눌러서 넣고 뺀다 */
+.sheet-body .many>.note{margin:0 4px var(--s3)}
+.many textarea{min-height:132px}
+.many .set{margin-top:var(--s3)}
+.set-row input[type=date]{width:152px;min-height:36px;height:36px;padding:0 10px;background-color:rgba(255,255,255,.75)}
+.many h4{margin:var(--s4) 0 var(--s2) 4px}
+.many h4:empty,.got:empty{display:none}
+.got{overflow:hidden;border-radius:var(--r-md);background:rgba(118,118,128,.09)}
+.got .row{width:100%;padding:8px 0;border:0;background:transparent;text-align:left}
+.got .row .txt b,.got .row .txt small span{white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+.got [aria-checked=true] .ring{background:rgb(var(--c));box-shadow:none}
+.got [aria-checked=true] .ring .ic{opacity:1;transform:none}
+.got [aria-checked=false] .txt{opacity:.6}
 /* 분류 고르기 */
 .cats{display:flex;flex-wrap:wrap;gap:6px}
 .cats button{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 13px 0 11px;border:0;border-radius:var(--r-pill);background:var(--fill);color:var(--ink);font-size:14px;font-weight:600;white-space:nowrap}
@@ -385,6 +405,7 @@ textarea{min-height:76px;padding:11px 12px;line-height:1.5;resize:vertical}
 .sheet.on{transform:none}
 .sheet-head{display:flex;align-items:center;gap:var(--s2);padding:14px 12px 6px 20px}
 .sheet-head h3{flex:1;font-size:var(--t-head);font-weight:700;letter-spacing:-.02em}
+.sheet-head .chip{background:var(--fill);box-shadow:none}
 .sheet-close{width:32px;height:32px;margin-right:4px;background:var(--fill);color:var(--ink2)}
 .sheet-close .ic{width:16px;height:16px;stroke-width:2.4}
 .sheet-body{padding:6px 20px 12px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
@@ -436,7 +457,7 @@ textarea{min-height:76px;padding:11px 12px;line-height:1.5;resize:vertical}
   .main{grid-template-columns:minmax(0,1fr) 372px;gap:20px;align-items:start}
   #app:not([data-tab=month]) #day,#app[data-tab=todo] #day,#app:not([data-tab=todo]) #todo,#app[data-tab=todo] #pane{display:block}
   #pane,#side{position:sticky;top:var(--hdr)}
-  #side{display:grid;gap:18px;padding-bottom:4px}
+  #side{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding-bottom:4px}
   .foot{top:14px;bottom:auto;left:0;right:0}
   .tabbar{--n:3;flex:none;width:276px}
   .tabbar button{flex-direction:row;gap:6px;min-height:42px;padding:0;font-size:14px}
@@ -459,6 +480,7 @@ textarea{min-height:76px;padding:11px 12px;line-height:1.5;resize:vertical}
   .menu button:hover{background:rgba(var(--ar),.1)}.btn-add:hover{background:rgba(var(--ar),.14)}.dc .btn-add:hover{background:rgba(255,255,255,.85)}
   button.pri:hover,.fab:hover{filter:brightness(1.05)}.link:hover{text-decoration:underline}.sheet-close:hover{background:var(--fill2)}
   .d:not(.sel):hover::before{background:rgba(118,118,128,.07)}.ev:not(.fill):hover{background:rgba(118,118,128,.13)}.ev.fill:hover,.blk:not(.new):hover{filter:saturate(1.25) brightness(.985)}
+  .quick button:not(:disabled):hover{background:rgba(var(--ar),.14)}.sheet-head .chip:hover{background:var(--fill2)}.got .row:hover .ring{background:rgba(var(--c),.14)}.got [aria-checked=true]:hover .ring{background:rgb(var(--c))}
   .cats button[aria-checked=false]:hover,.days button[aria-pressed=false]:hover{background:var(--fill2)}.tt-fold:hover{background:rgba(118,118,128,.1)}
   .tick:hover .ring{background:rgba(var(--c),.14)}.done>.tick:hover .ring{background:rgb(var(--c))}.tt-d:not(.today):not(.sel):hover b{background:var(--fill)}
 }

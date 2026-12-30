@@ -40,10 +40,13 @@
   function nth(s) { return s === '마지막' ? 4 : /^\d/.test(s) ? parseInt(s, 10) - 1 : { 첫: 0, 첫째: 0, 둘째: 1, 셋째: 2, 넷째: 3, 다섯째: 4 }[s]; }
   function isWeekWord(s) { return /^(?:다음|담|차)$/.test(s) ? 1 : /^다다음$/.test(s) ? 2 : /^(?:지난|저번)$/.test(s) ? -1 : 0; }
 
-  /* ctx = { today:오늘, base:날짜를 안 적었을 때 쓸 날(고른 날), cats:[분류], work:[시작 분, 끝 분] } */
+  /* 빈칸은 하나로, 모양만 다른 물결 · 줄표 · 쌍점은 한 가지로 */
+  function plain(text) { return String(text || '').normalize('NFC').replace(/\s+/g, ' ').replace(/[〜～∼˜]/g, '~').replace(/[–—−]/g, '-').replace(/：/g, ':').replace(/[⟦⟧]/g, ''); }
+
+  /* ctx = { today:오늘(또는 오늘로 여길 날), base:날짜를 안 적었을 때 쓸 날(고른 날), cats:[분류], work:[시작 분, 끝 분] } */
   function read(text, ctx) {
     var today = ctx.today === undefined ? D.today() : ctx.today, base = ctx.base === undefined ? today : ctx.base, work = ctx.work || [540, 1080];
-    var s = ' ' + String(text || '').normalize('NFC').replace(/\s+/g, ' ').replace(/[〜～∼˜]/g, '~').replace(/[–—−]/g, '-').replace(/：/g, ':').replace(/[⟦⟧]/g, '').slice(0, 300) + ' ';
+    var s = ' ' + plain(text).slice(0, 300) + ' ';
     var P = D.parts(today), mon = D.weekStart(today, 1);
     var r = { title: '', kind: 'event', allDay: true, date: '', start: '', endDate: '', end: '', repeat: '', days: [], until: '', cat: '', place: '', has: { date: false, time: false, repeat: false, place: false } };
 
@@ -66,7 +69,8 @@
     swap('까지(?:는|만)(?=\\s)', function () { return '까지'; });
     swap('(\\s)(?:장소|위치)\\s*:\\s*', function (all, sp) { return sp + '@'; });                /* '일시: 1/15 14:00 장소: 대강당' */
     swap('([가-힣)])@', function (all, pre) { return pre + ' @'; });
-    swap('([^\\d/.:-])(\\d{1,2})\\s*[~-]\\s*(\\d{1,2})\\s*일(?=\\s|[,(]|까지|에|오전|오후)(?!\\s*' + LONG + ')', function (all, pre, x, y) { return pre + x + '일~' + y + '일'; });      /* 1월 5~7일 */
+    swap('(?:\\s*\\(|\\s[/|])\\s*(?![^()]*\\d\\s*(?:시|분|월|일))([^(),:~/|]*(?:\\d\\s*(?:층|호|호실)|회의실|강당|센터|본관|별관|사옥|세미나실|교육장))\\s*\\)?(?=\\s*$)', function (all, x) { return ' @' + x; });      /* 주간 회의 (본사 12층) · 주간 회의 / 대회의실 */
+    swap('([^\\d/.:-])(\\d{1,2})\\s*[~-]\\s*(\\d{1,2})\\s*일(?=\\s|[,(:]|까지|에|오전|오후)(?!\\s*' + LONG + ')', function (all, pre, x, y) { return pre + x + '일~' + y + '일'; });      /* 1월 5~7일 */
     swap('\\s' + DAYS + '(\\s+(?:' + AP + ')?\\s*\\d{1,2}(?:시(?:\\s*반|\\s*\\d{1,2}\\s*분)?|:\\d{2}))마다(?=\\s)', function (all, d, time) { return ' 매주 ' + d + time; });      /* 월요일 10시마다 */
 
     /* ── 되풀이 ── */
@@ -96,8 +100,8 @@
     }
 
     /* ── 날짜 ── */
-    swap('(20\\d{2})\\s*(?:[-./]|년)\\s*(\\d{1,2})\\s*(?:[-./]|월)\\s*(\\d{1,2})(?!\\d)\\s*일?' , function (all, y, m, d) { return put(full(+y, +m, +d)); });
-    swap('([^\\d.:/-])([23]\\d)([-./])(\\d{1,2})\\3(\\d{1,2})(?![\\d:])', function (all, pre, y, x, m, d) { var n = full(2000 + +y, +m, +d); return n === null ? null : pre + day(n); });
+    swap('(20\\d{2})\\s*(?:[-./]|년)\\s*(\\d{1,2})\\s*(?:[-./]|월)\\s*(\\d{1,2})(?!\\d)\\.?\\s*일?', function (all, y, m, d) { return put(full(+y, +m, +d)); });
+    swap('([^\\d.:/-])[\'’‘]?([23]\\d)([-./])\\s?(\\d{1,2})\\3\\s?(\\d{1,2})(?![\\d:])\\.?', function (all, pre, y, x, m, d) { var n = full(2000 + +y, +m, +d); return n === null ? null : pre + day(n); });
     swap('(내년|올해)?\\s*(\\d{1,2})\\s*월\\s*(\\d{1,2})\\s*일(?!자\\s|간|차)', function (all, y, m, d) { return put(y ? full(P.y + (y === '내년' ? 1 : 0), +m, +d) : near(+m, +d)); });
     function monthEnd(n) { return D.addMonths(D.monthStart(n), 1) - 1; }
     swap('(\\d{1,2})\\s*월\\s*말일?' + CUT, function (all, m) { return +m < 1 || +m > 12 ? null : day(monthEnd(near(+m, 28))); });
@@ -122,7 +126,7 @@
     });
     swap('([^\\d/])(\\d{1,2})/(\\d{1,2})(?![\\d/차]|\\s*분기|자\\s)', function (all, pre, m, d) { var n = near(+m, +d); return n === null ? null : pre + day(n); });
     swap('^(\\s*)(\\d{1,2})\\.\\s?(\\d{1,2})\\.?(?=\\s|[(~-])(?!\\s*(?:시|분|배|%|버전|버젼|톤|억|만|천)\\s)', function (all, pre, m, d) { var n = near(+m, +d); return n === null ? null : pre + day(n); });
-    swap('(\\s)(\\d{1,2})\\.(\\d{1,2})\\.?(?=\\s*$|\\(|까지|부터|\\s*~\\s*\\d)', function (all, pre, m, d) { var n = near(+m, +d); return n === null ? null : pre + day(n); });
+    swap('(\\s)(\\d{1,2})\\.\\s?(\\d{1,2})\\.?(?=\\s*$|\\(|까지|부터|\\s*~\\s*\\d|\\s+(?:' + AP + ')?\\s*\\d{1,2}(?::\\d|\\s*시))', function (all, pre, m, d) { var n = near(+m, +d); return n === null ? null : pre + day(n); });
     swap('(⟦D(-?\\d+)⟧' + TO + ')(\\d{1,2})\\.(\\d{1,2})\\.?(?![\\d가-힣])', function (all, head, a, m, d) { var n = near(+m, +d); return n === null ? null : head + day(n); });      /* 1.5~1.7 */
     swap('(⟦D(-?\\d+)⟧)\\s*(?:\\(\\s*(' + W + ')(?:요일)?\\s*\\)|(' + W + ')(?:요일|욜))', function (all, t, n, w, w2) { return dowOf(w || w2) === D.dow(+n) ? t : null; });      /* 날짜 뒤의 요일은 덧붙인 말 — 안 맞으면 남겨서 눈에 띄게 */
     swap('내일\\s*모레|글피|모레|오늘(?!의)|금일(?!봉)|내일(?!배움|채움|의\\s)|명일(?!동|역)|익일|어제|그저께|그제', function (t) {
@@ -149,7 +153,7 @@
     var bare = false, loose = false;                                                           /* 요일만 · 며칠인지만 적었다 */
     swap('(' + W + ')(?:요일|욜)', function (all, w) { bare = true; return day(next(w)); });
     swap('(\\d{1,2})\\s*박\\s*(\\d{1,2})\\s*일(?:\\s*(?:간|동안)(?![가-힣]))?|(\\d{1,2})\\s*일\\s*(?:간|동안)(?![가-힣])', function (all, a, b, c) { return '⟦S' + (b || c) + '⟧'; });
-    swap('([^\\d가-힣])(\\d{1,2}|일|한|두|세)\\s*(?:주일?\\s*(?:간|동안)|주일)(?![가-힣]|\\s*전)', function (all, pre, n) { return pre + '⟦S' + (HAN[n] || +n) * 7 + '⟧'; });
+    swap('([^\\d가-힣:])(\\d{1,2}|일|한|두|세)\\s*(?:주일?\\s*(?:간|동안)|주일)(?![가-힣]|\\s*전)', function (all, pre, n) { return pre + '⟦S' + (HAN[n] || +n) * 7 + '⟧'; });
     swap('(\\s)(이틀|사흘|나흘|닷새|열흘|보름)(?:\\s*(?:간|동안))?(?=\\s)(?!\\s*전)', function (all, sp, w) { return sp + '⟦S' + SPAN[w] + '⟧'; });
     function until() {                                                                         /* 1/5~7 · 5일부터 7일 */
       swap('(⟦[DR](-?\\d+)⟧' + TO + ')(\\d{1,2})\\s*일?(?=까지|\\s)(?!\\s*(?:시|분|월|층|호|명|건|개)\\s)', function (all, head, n, d) {
@@ -158,7 +162,7 @@
       });
     }
     until();
-    swap('(\\d\\s*월)?([^\\d⟦DRTLS])(\\d{1,2})\\s*일(?=\\s|[,~\\-(]|에|까지|부터|오전|오후)(?!\\s*(?:' + LONG + '|\\d+\\s*회(?!차)))', function (all, month, pre, d) {
+    swap('(\\d\\s*월)?([^\\d⟦DRTLS])(\\d{1,2})\\s*일(?=\\s|[,~\\-(:]|에|까지|부터|오전|오후)(?!\\s*(?:' + LONG + '|\\d+\\s*회(?!차)))', function (all, month, pre, d) {
       if (month || pre === '월' || +d < 1 || +d > 31) return null;                              /* '2월 30일'의 30일이 아니다 */
       loose = true;
       var n = D.monthStart(today) + +d - 1, q = D.parts(today);
@@ -205,6 +209,7 @@
     function trail() { s = s.slice(0, m.index) + s.slice(m.index).replace(/^\s*(?:부터|로(?=\s))/, ' '); }                    /* '수요일부터' · '수요일로 변경' */
     swap('(⟦[DR]-?\\d+⟧)(?:에(?:는|도)?|엔|은|는)(?=\\s)', function (all, t) { return t + ' '; });
     swap('(⟦[DRT][^⟧]*⟧)\\s*(?:이?전\\s*(?:까지|에)|중(?:으로|에)?|안(?:에|으로)|내(?:로|에))(?=\\s)', function (all, t) { return t + '까지'; });      /* 금요일 전까지 · 오늘 중으로 */
+    swap('([^⟧\\s]\\s*|^\\s*)~\\s*(⟦D-?\\d+⟧)(?!\\s*(?:까지|부터|~|-))', function (all, pre, t) { return pre + t + '까지'; });      /* 보고서 제출 (~1/15) */
     if (r.repeat === 'year') s = s.replace('⟦D', '⟦R');                                        /* 매년 3월 31일까지 */
     if (r.repeat) {
       if (take('⟦R(-?\\d+)⟧' + TO + '⟦D(-?\\d+)⟧(?:까지)?')) { from = +m[1]; to = +m[2]; }          /* 매월 5일~7일 */
@@ -262,7 +267,7 @@
     r.has.date = from !== null || to !== null; r.has.time = a !== null || whole;
     if (r.days.length) from = firstOf(r.days, from === null ? base : from);
     else if (from === null) from = base;
-    else if (bare && a !== null && from === today && a <= D.nowMin() && !r.repeat) { from += 7; if (to !== null) to += 7; }      /* 오늘 요일인데 시각이 지났으면 다음 주 */
+    else if (bare && a !== null && from === D.today() && a <= D.nowMin() && !r.repeat) { from += 7; if (to !== null) to += 7; }      /* 오늘 요일인데 시각이 지났으면 다음 주 */
     if (a >= 1440) {                                                                           /* 자정 · 밤 1시 — 다음 날로. '자정까지'는 그날이 끝날 때까지 */
       if (r.kind === 'todo' && a === 1440) a = 1439; else { a -= 1440; from += 1; if (b !== null) b -= 1440; if (to !== null) to += 1; }
     }
@@ -295,5 +300,5 @@
     return ids.indexOf('work') >= 0 ? 'work' : ids[0] || 'etc';
   }
 
-  root.CalParse = { read: read, guess: guess };
+  root.CalParse = { read: read, guess: guess, plain: plain };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -262,15 +262,15 @@ Public Function ImportText(ByVal s As String) As Boolean
     Loop
 End Function
 
-Private Function ContentKey(ByVal i As Long) As String
+Public Function ContentKey(ByVal i As Long) As String
     ContentKey = IIf(It(i).todo, "t|", "e|") & It(i).title & "|" & CStr(It(i).d1) & "|" & CStr(It(i).t1) & "|" & CStr(It(i).rep)
 End Function
 
-Private Sub Note(ByVal list As Collection, ByVal key As String, ByVal i As Long)
+Public Sub Note(ByVal list As Collection, ByVal key As String, ByVal i As Long)
     If Known(list, key) = 0 Then list.Add CLng(i), key
 End Sub
 
-Private Function Known(ByVal list As Collection, ByVal key As String) As Long
+Public Function Known(ByVal list As Collection, ByVal key As String) As Long
     On Error Resume Next
     Known = list.Item(key)
     On Error GoTo 0

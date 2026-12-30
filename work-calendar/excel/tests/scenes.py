@@ -31,7 +31,7 @@ def read(path=HERE / 'scenes.txt'):
 
 def play(o, scene, folder):
     """→ (걸린 것들, 단계마다 나온 줄)"""
-    text = o.call('TestPlay', NOW, '\n'.join(scene['steps']).replace('{dir}', folder)).replace('\r\n', '\n')
+    text = o.call('TestPlay', NOW, '\n'.join(scene['steps']).replace('{dir}', folder).replace('⏎', '\x1e').replace('⇥', '\x1d')).replace('\r\n', '\n')
     parts = re.split(r'^@ (\d+)\n', text, flags=re.M)
     said = {int(parts[i]): parts[i + 1].split('\n')[:-1] for i in range(1, len(parts), 2)}
     bad = ['시작하자마자: ' + parts[0]] if parts[0].strip() else []
@@ -61,11 +61,12 @@ def marks(o, drawn):
     return out
 
 
-def job(port, scenes):
+def job(scenes):
     from office import Office
     from make import design
     drawn, out = {i['name']: i for i in design.calendar().items}, []
-    with Office(port) as o, tempfile.TemporaryDirectory() as folder:
+    with Office() as o, tempfile.TemporaryDirectory() as folder:
+        (pathlib.Path(o.tmp.name) / 'test 백업').mkdir()               # 폴더를 처음 만들었다는 말이 아무 장면에나 끼어들지 않게
         shutil.copy(HERE / 'import.csv', folder)
         (pathlib.Path(folder) / 'note.txt').write_text('회의 때 나온 이야기를\n적어 둔 글\n', 'utf-8')
         for k, s in enumerate(scenes):
@@ -77,12 +78,12 @@ def job(port, scenes):
     return out
 
 
-def run(names=(), loud=False, port=2300, workers=None):
+def run(names=(), loud=False, workers=None):
     scenes = [s for s in read() if not names or any(n in s['name'] for n in names)]
     workers = min(workers or max(1, (os.cpu_count() or 2)), len(scenes)) or 1
     done, wrong = [], 0
     with cf.ProcessPoolExecutor(workers) as pool:
-        for r in cf.as_completed([pool.submit(job, port + w, scenes[w::workers]) for w in range(workers)]):
+        for r in cf.as_completed([pool.submit(job, scenes[w::workers]) for w in range(workers)]):
             done += r.result()
     order = {s['name']: k for k, s in enumerate(scenes)}
     for name, bad, said, steps in sorted(done, key=lambda d: order[d[0]]):

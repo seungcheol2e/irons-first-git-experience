@@ -11,7 +11,7 @@ End Sub
 
 Private Sub Workbook_Deactivate()
     NoCut
-    Keys False
+    Keys 0
 End Sub
 
 Private Sub Workbook_SheetActivate(ByVal Sh As Object)
@@ -19,19 +19,21 @@ Private Sub Workbook_SheetActivate(ByVal Sh As Object)
 End Sub
 
 Private Sub Workbook_SheetDeactivate(ByVal Sh As Object)
-    If Sh.Name = Me.Worksheets(1).Name Then NoCut
+    If Sh.Name = SheetAt(SH_CAL).Name Then NoCut
 End Sub
 
 Private Sub Workbook_SheetSelectionChange(ByVal Sh As Object, ByVal Target As Range)
-    If Sh.Name = Me.Worksheets(1).Name Then NoCut
+    If Sh.Name = SheetAt(SH_CAL).Name Then NoCut
 End Sub
 
 Private Sub Workbook_SheetChange(ByVal Sh As Object, ByVal Target As Range)
     Select Case Sh.Name
-    Case Me.Worksheets(1).Name
+    Case SheetAt(SH_CAL).Name
         Typed Target
-    Case Me.Worksheets(2).Name, Me.Worksheets(3).Name
+    Case SheetAt(SH_DATA).Name, SheetAt(SH_SET).Name
         OtherSheetTyped
+    Case SheetAt(SH_MANY).Name
+        ManyChanged Target
     End Select
 End Sub
 

@@ -235,6 +235,15 @@
     return next;
   }
 
+  /* 같은 일정인지 — 파일에서 가져올 때 · 같은 글을 또 붙여 넣었을 때 */
+  function key(it) { return [it.kind, it.title, it.date, it.start, it.repeat].join('|'); }
+  /* 미루기 — 지난 것과 오늘 것은 오늘에서, 앞으로 올 것은 그날에서 센다. 하루 미루면 다음 일하는 날(금요일 → 월요일), 한 주 미루면 같은 요일로.
+     → [{ day:옮길 날, label:'내일로' }, { day, label:'다음 주로' }] */
+  function later(n, today) {
+    var from = Math.max(n, today), a = D.workday(from + 1, 0), monday = D.weekStart(today, 1) + 7, b = n >= today ? n + 7 : monday + (D.dow(n) + 6) % 7;
+    return [{ day: a, label: a === today + 1 ? '내일로' : a === from + 1 ? '하루 뒤로' : D.DOW[D.dow(a)] + '요일로' }, { day: b, label: D.weekStart(b, 1) === monday ? '다음 주로' : '한 주 뒤로' }];
+  }
+
   /* ── 보여 주는 말 ── */
   var NTH = ['', '첫째', '둘째', '셋째', '넷째', '마지막'];
   function repeatText(it) {
@@ -258,6 +267,6 @@
   root.CalModel = {
     COLORS: COLORS, CATS: CATS, REPEATS: REPEATS, rgb: rgb, newId: newId, normalize: normalize, clone: clone, dates: dates, line: line,
     starts: starts, occurrences: occurrences, order: order, onDay: onDay, isDone: isDone, toggleDone: toggleDone,
-    lanes: lanes, columns: columns, booked: booked, save: save, remove: remove, moved: moved, repeatText: repeatText, daysText: daysText, timeText: timeText
+    lanes: lanes, columns: columns, booked: booked, save: save, remove: remove, moved: moved, key: key, later: later, repeatText: repeatText, daysText: daysText, timeText: timeText
   };
 })(typeof window !== 'undefined' ? window : globalThis);

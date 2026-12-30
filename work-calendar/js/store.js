@@ -98,8 +98,7 @@
   /* 파일에서 — 같은 일정(ID)이면 나중에 고친 것을 쓰고, 내용이 같은 것은 건너뛴다 */
   function importFile(data) {
     var added = 0, updated = 0, same = 0, put = [], cats = state.cats.slice(), have = map();
-    function key(it) { return [it.kind, it.title, it.date, it.start, it.repeat].join('|'); }
-    values(true).forEach(function (it) { have[key(it)] = 1; });
+    values(true).forEach(function (it) { have[M.key(it)] = 1; });
     data.cats.forEach(function (c) {
       var name = M.line(c.name, 12); if (!name || cats.some(function (x) { return x.name === name; })) return;
       cats.push({ id: 'c' + M.newId().slice(1), name: name, color: c.color });
@@ -109,8 +108,8 @@
       var it = M.clone(raw), was = state.items[it.id], name = M.line(raw.cat, 12);
       it.cat = (state.cats.filter(function (x) { return x.name === name; })[0] || state.cats[state.cats.length - 1]).id;
       if (was && !was.sample) { if (it.updatedAt > was.updatedAt + 999) { it.createdAt = was.createdAt; put.push(it); updated += 1; } else same += 1; }
-      else if (have[key(it)]) same += 1;
-      else { put.push(it); have[key(it)] = 1; added += 1; }
+      else if (have[M.key(it)]) same += 1;
+      else { put.push(it); have[M.key(it)] = 1; added += 1; }
     });
     return { added: added, updated: updated, same: same, undo: put.length ? apply({ put: put, del: [] }) : null };
   }

@@ -64,6 +64,7 @@ Public Seg() As TSeg
 Public SegN As Long
 Public Old() As TItem                    ' items as they were before the last change
 Public OldN As Long
+Public LnIt() As TItem                   ' items read from several lines, see modLines
 Public Nx() As Long                      ' days found by Starts
 Public NxN As Long
 
@@ -83,6 +84,10 @@ Public Const OLD1 As Long = -3
 Public Sub ClearItems()
     ReDim It(-9 To 200)
     ItN = 0
+End Sub
+
+Public Sub ClearLines(ByVal n As Long)
+    ReDim LnIt(1 To n)
 End Sub
 
 Public Function NewSlot() As Long
@@ -126,7 +131,7 @@ Public Sub CopyItem(ByVal src As Long, ByVal dst As Long)
     It(dst).row = It(src).row
 End Sub
 
-Private Sub CopyRecord(ByRef a As TItem, ByRef b As TItem)
+Public Sub CopyRecord(ByRef a As TItem, ByRef b As TItem)
     b.todo = a.todo
     b.title = a.title
     b.cat = a.cat
@@ -724,6 +729,32 @@ Public Sub ToggleDone(ByVal i As Long, ByVal onDay As Long)
     Normalize i
     StoreItem i
 End Sub
+
+' ---- putting off ---- n = 1: a day, to the next working day (Friday -> Monday); 2: a week, the same weekday.
+' What is over or due today goes on from today, everything else from its own day
+Public Function LaterDay(ByVal d As Long, ByVal n As Long) As Long
+    If n = 1 Then
+        LaterDay = Workday(MaxL(d, TodayNo()) + 1, 0)
+    ElseIf d >= TodayNo() Then
+        LaterDay = d + 7
+    Else
+        LaterDay = WeekStart(TodayNo(), 1) + 7 + (DowOf(d) + 6) Mod 7
+    End If
+End Function
+
+Public Function LaterText(ByVal d As Long, ByVal n As Long) As String
+    Dim x As Long
+    x = LaterDay(d, n)
+    If n = 2 Then
+        LaterText = Piece("later", IIf(WeekStart(x, 1) = WeekStart(TodayNo(), 1) + 7, 2, 3))
+    ElseIf x = TodayNo() + 1 Then
+        LaterText = Piece("later", 0)
+    ElseIf x = MaxL(d, TodayNo()) + 1 Then
+        LaterText = Piece("later", 1)
+    Else
+        LaterText = Msg("u.todow", DowText(DowOf(x)))
+    End If
+End Function
 
 ' ---- words ----
 Public Function RepeatText(ByVal i As Long) As String

@@ -235,6 +235,7 @@ def calendar():
     label('ghead', PX + 20, y0 + 10, 220, 28, '새로 적기', 13, INK, 1, **f)
     add('gx', PX + PW - 44, y0 + 9, 30, 30, geom=preset('ellipse'), fill='EDEEF2', macro='Tap', alt='닫기', group='form', hidden=True, prints=False, pin='Q')
     ic('gxi', 'x', PX + PW - 37, y0 + 16, 16, INK2, 2.3, macro='Tap', group='form', hidden=True, prints=False, pin='Q')
+    add('fmany', PX + PW - 128, y0 + 10, 76, 28, r=14, fill=DROP, line=('E3E5EB', .75), shadow=LIFT, text=[('여러 건', 9.5, 1, INK)], align='c', macro='Tap', alt='여러 건 한꺼번에 적기', group='form', hidden=True, prints=False, pin='Q')
     rowy = [sum(ROWS[:i]) for i in range(len(ROWS) + 1)]
 
     def field(key, row, x, w, pin='P'):
@@ -247,6 +248,10 @@ def calendar():
     label('ftph', fx + 13, rowy[3] + 8, 300, 28, '제목 또는 “내일 3시 회의 1시간”', 10, '8A8A8E', macro='Tap', **f)
     add('fnote', fx + 4, rowy[4], fw - 8, 42, r=12, fill='EAF2FD', text=[('회의 · 12월 31일 목요일 15:00 – 16:00', 9, 1, ACCENT_INK)], inset=(11, 0, 0, 0), role='note', **f)
     add('fraw', fx + fw - 80, rowy[4] + 3, 72, 19, r=9.5, fill=DROP, line=('E3E5EB', .75), text=[('그대로 적기', 8, 1, INK)], align='c', macro='Tap', **f)
+    for i, (t, n) in enumerate((('하나 더', '같은 내용으로'), ('내일로', '12월 31일 목'), ('다음 주로', '1월 6일 수'))):      # 있는 일정을 열었을 때 — 바로 위의 '이렇게 적습니다'와 같은 자리
+        x, w = fx + 4 + i * 112, 108
+        add(f'fq{i + 1}', x, rowy[4] + 1, w, 40, r=12, fill='EFF0F3', text=[(t, 9.5, 1, INK)], align='c', anchor='t', inset=(0, 4, 0, 0), macro='Tap', **f)
+        label(f'fq{i + 1}t', x, rowy[4] + 20, w, 16, n, 8, MUTED, align='c', macro='Tap', **f)
     add('fkp', fx + 4, rowy[5], fw - 8, 34, r=17, fill='E9EAEE', **f)
     add('fkon', fx + 7, rowy[5] + 3, (fw - 14) / 2, 28, r=14, fill=WHITE, shadow=LIFT, **f)
     for i, t in enumerate(('일정', '할 일')):

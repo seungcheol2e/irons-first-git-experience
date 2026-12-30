@@ -118,6 +118,8 @@ Private Function PaintBanner() As Boolean
         s = Msg("ui.sample")
     ElseIf CannotSave() Then
         s = Msg("ui.readonly")
+    ElseIf CopyDay() > 0 Then
+        s = Msg("ui.iscopy", MdText(CopyDay()))
     ElseIf gBad > 0 Then
         s = Msg("ui.bad", CStr(gBad))
     End If
@@ -132,7 +134,7 @@ Private Function PaintBanner() As Boolean
     PlaceAt Ix("nbtn"), 124
     If gSample Then
         Say Ix("nbtn"), Msg("ui.clear")
-    ElseIf CannotSave() Then
+    ElseIf CannotSave() Or CopyDay() > 0 Then
         Hide Ix("nbtn")
     Else
         Say Ix("nbtn"), Msg("ui.look")
