@@ -1,0 +1,82 @@
+/* 웹앱의 로직(js/*.js)을 정답으로 삼아, 엑셀 매크로에 같은 것을 물어볼 문제와 답을 만든다 → node excel/tests/expect.mjs 답.json */
+import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { fileURLToPath } from 'node:url';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+for (const f of ['date', 'model', 'parse', 'file', 'sample']) vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f });
+const D = globalThis.CalDate, M = globalThis.CalModel, P = globalThis.CalParse, F = globalThis.CalFile;
+
+let seed = 20261230; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, pick = (a) => a[Math.floor(rnd() * a.length)], int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+const clock = (s, h, mi) => { const [y, m, d] = s.split('-').map(Number); D.now = () => new Date(y, m - 1, d, h, mi); };
+const serial = (n) => n - D.make(1899, 12, 30), REP = M.REPEATS;
+const bits = (days) => days.reduce((a, d) => a | 1 << d, 0);
+const text = (it, more = '') => [it.kind, it.title, it.cat, it.allDay ? 'Y' : '', it.date, it.start, it.endDate, it.end, REP.indexOf(it.repeat || ''), bits(it.days || []), it.until, (it.skip || []).join(' '), (it.done || []).join(' '), it.place, (it.memo || '').replace(/\n/g, '\\n')].join('|') + more;
+
+/* ── 한 줄 글 ── 시험 문장 + 조각을 마구 이은 것 */
+const cases = JSON.parse(fs.readFileSync(path.join(root, 'tests/parse-cases.json'), 'utf8')).cases.map((c) => c[0]);
+const when = ['내일', '모레', '글피', '오늘', '어제', '금요일', '월욜', '다음 주 화요일', '다음주 월', '이번 주 금요일', '지난주 수요일', '다다음주 목요일', '1/5', '12/31', '2/29', '13/40', '1월 5일', '3월 말', '내년 3월 2일', '올해 12월 31일', '2027-02-03', '27.3.4', '2027년 3월 4일', '1.15', '15일', '31일', '5일', '말일', '월말', '이번 달 말', '다음 달 3일', '다음달 말일', '이달 말', '주말', '다음 주말', '이번 주까지', '다음주 내로', '사흘 뒤', '3일 뒤', '이틀 후', '2주 뒤', '한 달 뒤', '5영업일 뒤', '보름 뒤', '내일 모레', '1/5(화)', '1월 5일 (화)', '월~수', '화-목', '금요일~일요일', '1/5~1/7', '1/5~7', '5일~7일', '1월 5일부터 7일까지', '내일부터 모레까지', '다음 주 월~수', '3일간', '2박 3일', '12.24', '금일', '익일', '99일', '0일', '이번주', '차주 화요일'];
+const hour = ['3시', '오후 3시', '오전 10시', '10시 반', '15시', '15:30', '9:00', '09:05', '오후 2:30', '2-4시', '10~12시', '오전 9시~오후 1시', '10시부터 12시까지', '14:00-15:30', '밤 10시~2시', '새벽 2시', '저녁 7시', '7시', '아침 8시', '정오', '자정', '12시', '오전 12시', '24:00', '25시', '3시 20분', '3시에', '5시까지', '6시쯤', '1시간 뒤', '30분 뒤', '3pm', 'pm 3시', 'a.m. 9시', '낮 12시', '점심 12시', '11시~1시', '8시-9시 반', '13시 ~ 14시 30분', '0시', '3시경'];
+const size = ['1시간', '30분', '1시간 30분', '1시간 반', '두 시간', '한시간 반', '1.5시간', '90분간', '2시간 동안', '45분짜리', '3시간정도'];
+const what = ['회의', '주간 회의', '회의실 예약', '회의록 정리', '보고서 제출', '부산 출장', '연차', '오전 반차', '오후 반차', '팀 회식', '점심 약속', '정보보안 교육', '고객사 미팅', '견적서 보내기', '1:1', '콜', '워크숍', '저녁 모임', '할 일: 메일 회신', 'todo 정리', '할일 청소', 'A/S 접수', '3층 청소', '계약 마감', '방문', '리뷰', '<b>굵게</b>', '2차 면접', '4분기 결산', '100일 기념', '10명 참석', '주중 점검', '월례 보고', '콜센터 방문', '반기 평가', '병원 검진'];
+const again = ['매주 월요일', '매주 월수금', '매주 화,목', '매주', '격주 금요일', '격주', '2주마다 수요일', '매일', '평일마다', '매 평일', '주중 매일', '매월 10일', '매월 말일', '매월 31일', '매월 30일', '매월 첫째 월요일', '매달 마지막 금요일', '매월 셋째 주 수요일', '매월 다섯째 목요일', '매년 3월 2일', '매년', '월요일마다', '월수금마다', '날마다', '매월', '월례 5일', '매월 45일'];
+const where = ['@본사 12층', '@ 강남역 2번 출구', '본사 12층에서', '3층 회의실에서', '강남에서', '@온라인, 준비물 노트북', '(온라인)', '회의실에서'];
+const glue = [' ', ' ', ' ', '  ', ', ', ' - ', '부터 ', '까지 ', '에 ', ' ~ ', ''];
+const lines = cases.slice();
+for (let i = 0; i < 2600; i++) {
+  const parts = []; if (rnd() < .22) parts.push(pick(again)); if (rnd() < .75) parts.push(pick(when)); if (rnd() < .6) parts.push(pick(hour)); if (rnd() < .2) parts.push(pick(size)); if (rnd() < .25) parts.push(pick(where)); if (rnd() < .92) parts.push(pick(what)); if (rnd() < .1) parts.push(pick(when));
+  if (rnd() < .3) parts.sort(() => rnd() - .5);
+  lines.push(parts.reduce((s, x, k) => s + (k ? pick(glue) : '') + x, ''));
+}
+for (const t of ['99시 99분', '13/45', '0월 0일', '까지까지까지', '~~~~', '1'.repeat(300), '월'.repeat(120), '(((((((', '1/5～1/7 출장', '오후 3시–4시 회의', '3：30 회의', '\t내일\t회의\t']) lines.push(t);
+const read = {};
+for (const [day, h, mi] of [['2026-12-30', 9, 0], ['2027-02-27', 16, 43], ['2028-02-29', 23, 58]]) {
+  clock(day, h, mi);
+  const ask = day === '2026-12-30' ? lines : lines.filter((_, i) => i % 3 === 0);
+  read[day] = { now: serial(D.today()) + (h * 60 + mi) / 1440, lines: ask, want: ask.map((t) => { const r = P.read(t, {}); return text({ ...r, title: M.line(r.title, 100) }, '|' + ['date', 'time', 'repeat', 'place'].map((k) => r.has[k] ? 1 : 0).join('') + (r.found ? 1 : 0)); }) };
+}
+
+/* ── 되풀이 · 차례 · 놓는 자리 ── */
+clock('2026-12-30', 9, 0);
+const items = [], today = D.today();
+for (let i = 0; i < 260; i++) {
+  const n = today + int(-420, 120), todo = rnd() < .25, all = rnd() < .25, a = int(0, 47) * 30, len = pick([15, 30, 60, 60, 90, 120, 240, 600, 1500]), rep = rnd() < .45 ? pick(REP.slice(1)) : '';
+  const raw = { id: 'i' + (i + 1), kind: todo ? 'todo' : 'event', title: '일정 ' + (i + 1), cat: pick(['meet', 'work', 'trip', 'edu', 'off', 'etc']), allDay: all, date: D.str(n), start: todo && rnd() < .5 || all ? '' : D.toHM(a), endDate: D.str(all ? n + int(0, 9) : n + Math.floor((a + len) / 1440)), end: all ? '' : D.toHM(a + len),
+    repeat: rep, days: rep === 'week' || rep === 'week2' ? [0, 1, 2, 3, 4, 5, 6].filter(() => rnd() < .35) : [], until: rep && rnd() < .4 ? D.str(n + int(5, 500)) : '', place: '', memo: rnd() < .1 ? '첫 줄\n둘째 줄 ' : '', createdAt: i + 1, updatedAt: 1 };
+  const it = M.normalize(raw);
+  if (rep) { const s = M.starts(it, n, n + 200); it.skip = M.dates(s.filter(() => rnd() < .08).map(D.str)); }
+  if (todo) it.done = M.dates((rep ? M.starts(it, n, n + 200).filter(() => rnd() < .4) : rnd() < .4 ? [n] : []).map(D.str));
+  items.push(M.normalize(it));
+}
+function days(from, to) {
+  const lo = D.num(from), hi = D.num(to), oc = M.occurrences(items, lo, hi), out = [];
+  oc.forEach((o) => out.push(`o ${o.id} ${D.str(o.s)} ${D.str(o.e)} ${o.sm} ${o.em} ${o.bar ? 'b' : '-'}${o.done ? 'd' : '-'}`));
+  for (let n = lo; n <= hi; n += 7) M.lanes(oc, n, 7).forEach((x) => out.push(`l ${x.o.id} ${x.a} ${x.b} ${x.lane} ${x.head ? 'h' : '-'}${x.tail ? 't' : '-'}`));
+  for (let n = lo; n <= hi; n++) { out.push(`m ${D.str(n)} ${M.booked(oc, n)}`); M.columns(oc, n).forEach((g) => out.push(`c ${g.o.id} ${g.a} ${g.b} ${g.col} ${g.cols} ${g.wide}`)); }
+  return out;
+}
+const spans = [['2026-11-29', '2027-01-09'], ['2026-02-01', '2026-03-07'], ['2027-02-28', '2027-04-03'], ['2028-02-20', '2028-03-11']];
+
+/* ── 고치기 · 지우기 ── 되풀이하는 일정의 한 날을 골라 고친 뒤의 모습 */
+const edits = [];
+for (const it of items.slice(0, 200)) {
+  const s = M.starts(it, D.num(it.date), D.num(it.date) + 120); if (!s.length) continue;
+  const on = D.str(pick(s)), scope = pick(['one', 'next', 'all']), next = M.clone(it), move = pick([0, 0, 1, -2, 7]), span = D.num(it.endDate) - D.num(it.date);
+  next.date = D.str(D.num(on) + move); next.endDate = D.str(D.num(on) + move + span); next.title = '고친 ' + it.title; if (rnd() < .2) next.repeat = ''; if (rnd() < .15) next.kind = it.kind === 'todo' ? 'event' : 'todo';
+  const kind = pick(['save', 'save', 'drop', 'tick']);
+  const c = kind === 'save' ? M.save(it, on, M.normalize(next), scope) : kind === 'drop' ? M.remove(it, on, scope) : { put: [M.normalize(M.toggleDone(it, on))], del: [] };
+  if (kind === 'tick' && it.kind !== 'todo') continue;
+  edits.push({ kind, scope: ['one', 'next', 'all'].indexOf(scope), on, item: text(it), next: text(M.normalize(next)), want: c.put.map((x) => text(x)) });
+}
+
+/* ── 날짜 ── */
+const dates = [];
+for (let n = D.make(2024, 12, 20); n <= D.make(2032, 1, 10); n++) { const e = serial(n); dates.push(`${e} ${D.dow(n)} ${D.weekNo(n).w} ${D.str(D.addMonths(n, 1))} ${D.str(D.addMonths(n, -13))} ${D.holiday(n)}`); if (e % 3 === 0) n += 2; }
+
+/* ── 파일 ── */
+clock('2026-12-30', 9, 0);
+const cats = M.CATS.slice(), stampAt = (i) => new Date(2026, 11, 1, 8, i % 60, i % 50).getTime();
+const kept = items.slice(0, 120).map((it, i) => ({ ...it, updatedAt: stampAt(i), createdAt: i + 1, title: i % 9 === 0 ? '=합계 "' + i + '", 확인' : it.title, place: i % 7 === 0 ? '본사, 12층' : '' }));
+const csv = F.write(kept, cats);
+
+const out = { read, items: items.map((it) => text(it)), itemsWant: items.map((it) => text(it, '|' + (it.repeat ? M.repeatText(it) : ''))), spans: spans.map(([a, b]) => ({ a, b, want: days(a, b) })), edits, dates, now: serial(today) + .375,
+  sample: globalThis.CalSample.make(today).map((it) => text(it)), csv, csvItems: kept.map((it) => text(it)) };
+fs.writeFileSync(process.argv[2], JSON.stringify(out));
+console.log(`문장 ${Object.values(read).reduce((a, r) => a + r.lines.length, 0)} · 일정 ${items.length} · 고치기 ${edits.length} · 날짜 ${dates.length}`);
