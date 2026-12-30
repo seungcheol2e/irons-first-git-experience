@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var D = root.CalDate, M = root.CalModel, P = root.CalParse, U = root.CalUI, h = U.h;
-  var WEEK = [1, 2, 3, 4, 5, 6, 0];
+  var WEEK = [1, 2, 3, 4, 5, 6, 0], live = null;                                              /* live: 열려 있는 창에 적힌 것을 주는 함수 */
 
   /* o: 고칠 일정(펼친 것) — 없으면 새로 · pre: { date, start:분, end:분, kind } 또는 닫았던 것({ form }) · onClose: 창이 닫힐 때 */
   function open(c, o, pre, onClose) {
@@ -140,10 +140,16 @@
     if (it) foot.unshift({ label: '', aria: '지우기', icon: 'trash', kind: 'danger', id: 'e-del', onClick: remove });
     var sheet = U.openSheet({ title: it ? (it.kind === 'todo' ? '할 일' : '일정') : '새로 적기', body: body, foot: foot, focus: it ? null : '#e-title',
       onClose: function () {
-        if (onClose) onClose();
-        if (!saved && raw.trim() && JSON.stringify([raw, base]) !== first) U.toast('적던 것을 닫았어요', '다시 열기', function () { open(c, o, { form: base, hand: hand, raw: raw, plain: plain, start: pre.start }); });
+        live = null; if (onClose) onClose();
+        if (!saved && changed()) U.toast('적던 것을 닫았어요', '다시 열기', function () { open(c, o, typed()); });
       } });
+    function changed() { return !!raw.trim() && JSON.stringify([raw, base]) !== first; }
+    function typed() { return { form: base, hand: hand, raw: raw, plain: plain, start: pre.start }; }
+    live = function () { return !saved && (changed() || pre.form) ? Object.assign(typed(), { id: it ? it.id : '', on: o ? o.on : '' }) : null; };
   }
+  /* 화면이 새로 열려도 이어서 적게 — draft: 지금 적고 있는 것(없으면 null) · resume: 그것으로 창을 다시 연다. 그사이 지워진 일정이면 새로 적는 창으로 */
+  function draft() { return live ? live() : null; }
+  function resume(c, d) { var it = d.id && root.CalStore.get(d.id); open(c, it ? { it: it, on: d.on } : null, { form: d.form, hand: d.hand, raw: d.raw, plain: d.plain, start: d.start }); }
 
   var GROUPS = { kind: ['kind'], when: ['date', 'start', 'endDate', 'end', 'allDay', 'days'], cat: ['cat'], repeat: ['repeat', 'days', 'until'], place: ['place'] };
   function pick(x) { return [x.kind, x.title, x.cat, x.allDay, x.date, x.start, x.endDate, x.end, x.repeat, x.days, x.until, x.place, x.memo]; }
@@ -173,5 +179,5 @@
     return U.choose({ title: head, message: msg, options: which.map(function (v) { return { value: v, label: all[v] }; }) });
   }
 
-  root.CalEdit = { open: open, scope: scope };
+  root.CalEdit = { open: open, scope: scope, draft: draft, resume: resume };
 })(window);

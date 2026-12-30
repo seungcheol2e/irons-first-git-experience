@@ -90,6 +90,25 @@ test('적던 것을 실수로 닫으면 다시 열 수 있다', async (open) => 
   await p.keyboard.press('n'); await p.keyboard.press('Escape'); await p.clock.runFor(7000); assert.ok(!(await p.locator('#toast.on').count()));   /* 빈 창은 조용히 닫힌다 */
 });
 
+test('앱이 새 판으로 바뀌어 화면이 새로 열려도 보던 자리와 적던 창이 이어진다', async (open) => {
+  const hot = (d) => { window.claude = { use: () => Promise.resolve(null), hot: { snapshot: (fn) => { window.__snap = fn; }, ready: (fn) => { fn(d || {}); } } }; };
+  const snap = (p) => p.evaluate(() => JSON.parse(JSON.stringify(window.__snap())));
+  const p = await open({ init: hot });
+  await put(p, [{ id: 'a', title: '정기 점검', date: '2027-02-02', start: '10:00', end: '11:00', repeat: 'week' }]);
+  assert.equal((await snap(p)).draft, null);
+  await p.click('.tabbar button[data-tab=week]'); await p.click('#btn-next'); await p.clock.runFor(400);
+  await p.keyboard.press('n'); await p.keyboard.type('다음주 목요일 3시 품질 회의 @공장'); await p.fill('#e-memo', '도면 챙기기'); await p.click('.cats button:has-text("출장")');
+  const q = await open({ init: hot, arg: await snap(p), examples: true });                                    /* 저장된 일정은 없는 새 화면 */
+  assert.equal(await q.getAttribute('#app', 'data-tab'), 'week'); assert.equal(await q.textContent('#sub'), await p.textContent('#sub'));
+  assert.equal(await q.inputValue('#e-title'), '다음주 목요일 3시 품질 회의 @공장'); assert.equal(await q.inputValue('#e-memo'), '도면 챙기기');
+  await q.click('#e-save'); await q.clock.runFor(400);
+  const [it] = await items(q); assert.deepEqual([it.title, it.date, it.start, it.place, it.memo, it.cat], ['품질 회의', '2027-01-07', '15:00', '공장', '도면 챙기기', 'trip']);
+  /* 고치던 일정 — 있으면 그 일정을 이어서, 지워졌으면 새로 적는 창으로 */
+  await p.keyboard.press('Escape'); await p.clock.runFor(400);
+  await p.evaluate(() => CalEdit.resume({ today: CalDate.today(), now: CalDate.today() * 1440 + 652, day: CalDate.today(), cats: CalStore.cats(), prefs: CalStore.prefs(), cat: (id) => CalStore.cats().find((x) => x.id === id), commit: () => {} }, { id: 'a', on: '2027-02-09', raw: '정기 점검 (연기)', plain: true, hand: {}, form: { kind: 'event', title: '정기 점검', cat: 'work', allDay: false, date: '2027-02-09', start: '13:00', endDate: '2027-02-09', end: '14:00', repeat: 'week', days: [2], until: '', place: '', memo: '' } }));
+  assert.equal(await p.textContent('.sheet h3'), '일정'); assert.equal(await p.inputValue('#e-title'), '정기 점검 (연기)'); assert.equal((await snap(p)).draft.on, '2027-02-09');
+});
+
 test('날짜와 시각을 자판으로 친다 — 치는 동안의 값에 흔들리지 않는다', async (open) => {
   const p = await open(), date = p.locator('.sheet input[type=date]'), time = p.locator('.sheet input[type=time]');
   const type = async (el, keys) => { await p.locator('#e-title').focus(); await el.focus(); for (const k of keys) await p.keyboard.press(k); };

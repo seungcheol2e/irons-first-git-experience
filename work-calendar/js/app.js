@@ -147,6 +147,18 @@
     if (tab() === 'week') Week.now(ctx()); day();
   }
 
+  /* Claude에서 열어 둔 채 앱이 새 판으로 바뀌면 화면이 새로 열린다 — 보던 자리와 적던 창을 넘겨받는다 */
+  function carry() {
+    var hot = root.claude && root.claude.hot, n = function (x) { return typeof x === 'number' && x > 0; };
+    if (!hot || !hot.snapshot || !hot.ready) return;
+    hot.snapshot(function () { return { tab: v.tab, day: v.day, month: v.month, find: v.find, cat: v.cat, draft: Edit.draft() }; });
+    hot.ready(function (d) {
+      if (!d || TABS.indexOf(d.tab) < 0 || !n(d.day) || !n(d.month)) return;
+      v.tab = d.tab; v.day = d.day; v.month = D.monthStart(d.month); v.find = d.find || ''; v.cat = d.cat || ''; render();
+      if (d.draft && d.draft.form && !U.busy()) Edit.resume(ctx(), d.draft);
+    });
+  }
+
   function start() {
     U.hydrateIcons(); S.init();
     try { var t = root.sessionStorage.getItem('workcal.tab'); if (TABS.indexOf(t) >= 0) v.tab = t; } catch (e) { /* 없어도 된다 */ }
@@ -161,7 +173,7 @@
     root.addEventListener('focus', clock); root.setInterval(clock, 15000);
     var size = root.innerWidth + 'x' + (wide() ? root.innerHeight : 0), raf = 0;
     root.addEventListener('resize', function () { root.cancelAnimationFrame(raf); raf = root.requestAnimationFrame(function () { var s = root.innerWidth + 'x' + (wide() ? root.innerHeight : 0); if (s !== size) { size = s; render(); } }); });
-    render();
+    render(); carry();
   }
   start();
 })(window);
