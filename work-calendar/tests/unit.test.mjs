@@ -123,6 +123,24 @@ test('빠른 입력 — 문장 표', () => {
   try { for (const [text, want] of c.cases) { const got = P.read(text, {}); for (const k of Object.keys(want)) assert.deepEqual(got[k], want[k], text + ' → ' + k); } } finally { D.now = was; }
 });
 
+test('빠른 입력 — 엑셀판도 같은 정규식을 같은 차례로 쓴다', () => {
+  const raw = JSON.parse(read('excel/texts.json')), parts = Object.keys(raw).filter((k) => k[0] === '{'), code = read('js/parse.js');
+  const full = (s) => { for (let i = 0; i < 3; i++) for (const k of parts) s = s.split(k).join(raw[k]); return s; };
+  const plain = Object.keys(raw).filter((k) => k.startsWith('rx.') && (!/^rx\.[nrdtbp]\d/.test(k) || code.includes('/' + raw[k] + '/')) && k !== 'rx.todo');
+  for (const k of plain) assert.ok(code.includes('/' + full(raw[k]) + '/'), k + ' 가 parse.js에 없다');
+  const excel = Object.keys(raw).filter((k) => /^rx\.[nrdtbp]\d/.test(k) && !plain.includes(k)).map((k) => full(raw[k])), Was = globalThis.RegExp;
+  const used = (text) => {
+    const list = []; globalThis.RegExp = new Proxy(Was, { construct(T, a) { if (!list.includes(a[0])) list.push(a[0]); return new T(...a); } });
+    try { P.read(text, {}); } finally { globalThis.RegExp = Was; } return list;
+  };
+  const all = new Set();
+  for (const t of ['회의', '3시 회의', '매월 5일 3시', '매월 5일~7일 회의', '1/5부터 매월 5일 회의', '매일 회의', '1/5~1/7 매일 회의']) {
+    const list = used(t); list.forEach((x) => all.add(x));
+    assert.deepEqual(list, excel.filter((x) => list.includes(x)), t + ' — 차례가 다르다');
+  }
+  assert.deepEqual(excel.filter((x) => !all.has(x)), [], '엑셀에만 있다'); assert.equal(all.size, excel.length, '웹앱에만 있다');
+});
+
 test('빠른 입력 — 분류는 직접 지은 이름이 먼저', () => {
   const cats = [...M.CATS, { id: 'c1', name: '영업', color: 'sky' }, { id: 'c2', name: '프로젝트 나', color: 'lime' }];
   assert.equal(P.guess('영업 회의', cats), 'c1');
